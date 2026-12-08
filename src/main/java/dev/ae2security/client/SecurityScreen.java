@@ -471,22 +471,16 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
             SecurityGui.centeredIn(graphics, style, font, listBox, Component.translatable(players.searching()
                     ? "screen.ae2security.searching" : "screen.ae2security.no_players"));
         }
-        int footerY = listBox.getY() + listBox.getHeight() + 3;
-        String pages = (players.page() + 1) + " / " + (players.lastPage() + 1);
-        int pagesX = scrollBox.getX() + scrollBox.getWidth() - font.width(pages);
-        SecurityGui.text(graphics, font, pages, pagesX, footerY, muted);
         // The access panel has no name heading; its player is the highlighted row. When that
-        // row is on another page (trusting re-sorts the list), the footer names them instead.
+        // row is on another page (trusting re-sorts the list), their name goes under the list.
         var selected = players.selection();
         if (selected != null && !SecurityScreenText.isListed(players.players(), selected)) {
-            int width = pagesX - listBox.getX() - 5;
+            int width = scrollBox.getX() + scrollBox.getWidth() - listBox.getX() - 1;
             String label = SecurityScreenText.firstThatFits(List.of(
                     Component.translatable("screen.ae2security.selected_elsewhere", selected.name()).getString(),
                     selected.name()), width, font::width);
-            SecurityGui.text(graphics, font, font.plainSubstrByWidth(label, width), listBox.getX() + 1, footerY, text);
-        } else {
-            SecurityGui.text(graphics, font, Component.translatable("screen.ae2security.players"),
-                    listBox.getX() + 1, footerY, muted);
+            SecurityGui.text(graphics, font, font.plainSubstrByWidth(label, width), listBox.getX() + 1,
+                    listBox.getY() + listBox.getHeight() + 3, text);
         }
 
         access.draw(graphics, players.selection(), lastEditWasTransfer ? null : edits.status(), popupOpen());
