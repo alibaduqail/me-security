@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.1 - 2026-12-08
+
+### Changed
+
+- Removed the "Players" label and the page counter (such as "1 / 3") under the player list in the Security Terminal screen. The scrollbar beside the list already shows where you are.
+
+### Compatibility
+
+- Minecraft 1.21.1, NeoForge 21.1.250 or newer, Applied Energistics 2 19.2.20, GuideME 21.1.1 or newer, optional AE2 Wireless Terminals 19.5.1, optional Jade or WTHIT.
+- No save or protocol changes from 1.3.0, so 1.3.0 and 1.3.1 clients and servers can connect to each other as long as they use the same AE2 version.
+
 ## 1.3.0 - 2026-11-27
 
 ### Added

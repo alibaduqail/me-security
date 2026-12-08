@@ -32,7 +32,6 @@
   "screen.ae2security.guide": "Open the Security Terminal guide",
   "screen.ae2security.search_tooltip": "Search by player name or UUID.",
   "screen.ae2security.owner": "Owner: %s",
-  "screen.ae2security.players": "Players",
   "screen.ae2security.selected_elsewhere": "» %s",
   "screen.ae2security.select": "Select a player",
   "screen.ae2security.select_hint": "Choose a player from the list to manage their access.",
