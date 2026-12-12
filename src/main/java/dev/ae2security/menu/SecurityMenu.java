@@ -114,8 +114,8 @@ public final class SecurityMenu extends AbstractContainerMenu {
         var data = SecuritySavedData.get(serverPlayer.server);
         var policy = data.policy(terminalId);
         if (policy == null) return;
-        PacketDistributor.sendToPlayer(serverPlayer, PlayerDirectorySearch.search(containerId,
-                request.sequence(), policy.owner(), data.players(), policy, request.query(), request.page()));
+        PacketDistributor.sendToPlayer(serverPlayer, data.searchPlayers(containerId,
+                request.sequence(), policy, request.query(), request.page()));
     }
 
     private void acknowledge(ServerPlayer player, EditPolicy edit, PolicyEditResult.Result result) {

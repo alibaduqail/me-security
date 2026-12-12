@@ -3,6 +3,7 @@ package dev.ae2security.client;
 import java.util.List;
 import java.util.UUID;
 
+import dev.ae2security.network.EditPolicy;
 import dev.ae2security.network.PlayerSearchRequest;
 import dev.ae2security.network.PlayerSearchResult;
 import dev.ae2security.network.PolicySnapshot;
@@ -50,6 +51,14 @@ final class PlayerListState {
     /** The selected player with the newest data the server has sent, listed on this page or not. */
     PolicySnapshot.PlayerEntry selection() {
         return selection;
+    }
+
+    UUID editTarget(EditPolicy.Action action) {
+        // Toggles are ordered intents against a trusted UUID, independent of the old mask.
+        // Paging and typing clear selection. Trust and transfer require a settled revision.
+        if (selection == null) return null;
+        if (action == EditPolicy.Action.TOGGLE_PERMISSION) return selection.trusted() ? selection.id() : null;
+        return searching ? null : selection.id();
     }
 
     String query() {

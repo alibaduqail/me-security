@@ -37,15 +37,17 @@ class PendingEditsTest {
     }
 
     @Test
-    void togglesOverlapAndTheirAcknowledgementsChangeNothing() {
+    void togglesOverlapButARejectedChangeIsVisible() {
         int first = edits.begin(false);
         int second = edits.begin(false);
 
         assertNotEquals(PendingEdits.BLOCKED, first);
         assertNotEquals(first, second);
         assertFalse(edits.pending());
-        assertEquals(Outcome.IGNORED, edits.accept(ack(second, Result.REFRESH)));
-        assertNull(edits.status());
+        assertEquals(Outcome.IGNORED, edits.accept(ack(first, Result.APPLIED)));
+        assertEquals(Outcome.COMPLETED, edits.accept(ack(second, Result.REFRESH)));
+        assertEquals(Result.REFRESH, edits.status());
+        assertFalse(edits.pending());
     }
 
     @Test

@@ -139,6 +139,8 @@ public final class SecurityGameTests {
         var second = PartHelper.setPart(level, absolutePos, Direction.SOUTH, secondOwner, MESecurity.TERMINAL_ITEM.get());
         helper.assertTrue(first != null && second != null, "two security terminal parts must fit on one cable");
         var secondId = second.terminalId();
+        var emitter = PartHelper.setPart(level, absolutePos, Direction.UP, firstOwner, MESecurity.EMITTER_ITEM.get());
+        helper.assertTrue(emitter != null, "emitter must share the conflicting grid");
 
         helper.runAfterDelay(20, () -> {
             var firstNode = first.getActionableNode();
@@ -161,12 +163,16 @@ public final class SecurityGameTests {
             helper.assertTrue(first.createMenu(3, secondOwner.getInventory(), secondOwner) == null,
                     "one terminal owner must not manage the other terminal");
 
+            first.onUseWithoutItem(secondOwner, Vec3.atCenterOf(absolutePos));
+            helper.assertFalse(SecurityAlarm.pulsing(emitter), "a conflicting terminal must not trigger an alarm");
             second.addAdditionalDrops(new ArrayList<>(), true);
             second.getHost().removePart(second);
             helper.assertTrue(SecuritySavedData.get(level.getServer()).retired(secondId),
                     "removing a conflicting terminal must retire it");
             helper.assertValueEqual(AccessDecision.ALLOW,
                     security.check(firstOwner.getUUID(), Permission.VIEW, false), "resolved owner access");
+            first.onUseWithoutItem(secondOwner, Vec3.atCenterOf(absolutePos));
+            helper.assertTrue(SecurityAlarm.pulsing(emitter), "terminal alarms resume when the conflict clears");
             helper.destroyBlock(TERMINAL_POS);
             helper.succeed();
         });

@@ -28,8 +28,11 @@ items, building, breaking something, or tampering with the
 
 ## How it works
 
-Put the card in the upgrade slots of a wireless terminal that is linked to a wireless
-access point on your network. One card per terminal. It works in AE2's wireless and
+1. Charge the wireless terminal so you can open it.
+2. Place it in the upper-right slot of a wireless access point on your network, then take it out.
+3. Open it within range and put the card in an upgrade slot on the right.
+
+Use one card per terminal. It works in AE2's wireless and
 wireless crafting terminals, and in AE2 Wireless Terminals' terminals if that mod is installed.
 
 While the terminal is anywhere in your inventory or offhand, every intrusion shows up

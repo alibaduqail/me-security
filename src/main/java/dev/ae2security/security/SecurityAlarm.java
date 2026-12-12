@@ -88,7 +88,9 @@ public final class SecurityAlarm {
     public static void denied(SecurityTerminalPart terminal, Player player, Permission permission) {
         if (!(player instanceof ServerPlayer actor) || QUIET.get()[0] > 0) return;
         var node = terminal.getGridNode();
-        raise(actor, node == null ? null : node.getGrid(), terminal.terminalId(), permission);
+        var grid = node == null ? null : node.getGrid();
+        if (grid != null && grid.getService(ISecurityGrid.class).terminalIds().size() > 1) return;
+        raise(actor, grid, terminal.terminalId(), permission);
     }
 
     /** @param grid the network whose emitters react, or null when the terminal is not on one */

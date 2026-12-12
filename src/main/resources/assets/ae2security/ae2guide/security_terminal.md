@@ -30,16 +30,18 @@ matches the color of its cable. Without a central cable, parts sharing a block m
 belong to separate networks. Connect the Security Terminal to the network you want
 to protect.
 
+On an existing network, you must own at least one connected device or part to secure it.
+If no device has a recorded owner, anyone can secure the network.
+
 Right-click its face to manage access. Only its owner can open this screen.
 
 ## Trusting a player
 
-1. Search for a player who has joined the server, using their name or UUID.
-2. Select their row in the player list. The highlighted row marks the player the access
-   panel is editing. If that row moves to another page, for example after trusting them,
-   their name is shown under the list instead. An open lock marks trusted players,
-   and the lights under their name show which of the five permissions they hold. Scroll
-   the list, or drag its scrollbar, to see more players.
+1. Search for a player who has joined the server, using their name or UUID. Right-click the search field to clear it.
+2. Select their row. The name above the switches always shows who you are editing.
+   Trusted players move to the top, even if that takes them to another page.
+   Scroll or drag the scrollbar to change pages. The five lights below a trusted
+   player's name match the switches from top to bottom, starting with Insert on the left.
 3. Click **Trust player**. Trust allows viewing storage and crafting information.
 4. Enable any additional permissions with the switches below their name. A switch
    pushed to the right, shown in blue, means the permission is on.
@@ -71,6 +73,9 @@ let you take the result. Canceled jobs, intermediate ingredients, and
 byproducts do not grant an allowance. Jobs started before this feature was
 installed have no recorded allowance. Manual crafting still needs Extract for
 network ingredients.
+
+For example, if you request one plank and the recipe produces four, you can collect
+one plank. The other three stay in storage unless you have Extract.
 
 ## How Build works
 
@@ -110,7 +115,9 @@ Wireless terminals still use AE2's normal pairing, range, and quantum-link rules
 Holding a paired terminal does not grant access. The same permissions apply to
 supported AE2 Wireless Terminals devices.
 
-Normal item and fluid automation continues. Physical disks in ME Drives, ME Chests,
+Normal item and fluid automation continues. A storage bus on a different network
+needs its placer to have Build on the protected network to mount an Interface or
+ME Chest there. Without it, that storage may appear empty. Physical disks in ME Drives, ME Chests,
 ME IO Ports, and Spatial IO Ports must be inserted or removed manually with Build
 permission. Hoppers and buses cannot move those disks on protected networks. IO Ports
 still process disks placed in them manually. Autocrafting jobs already accepted by a CPU
@@ -138,8 +145,9 @@ keeps it the same terminal.
 
 Operators can recover a network whose owner is gone with `/mesecurity`: `info` shows a
 terminal's owner and trusted players, `setowner` hands it to another player, `retire`
-ends its policy, and `bypass` toggles a personal admin bypass. A terminal placed with no
-owning player protects nothing.
+ends that terminal's policy, and `bypass` toggles a personal admin bypass. Another
+active terminal can still protect the network. Remove and place a retired terminal
+again to reuse it. A terminal placed with no owning player protects nothing.
 
 ## Hardware and explosion protection
 

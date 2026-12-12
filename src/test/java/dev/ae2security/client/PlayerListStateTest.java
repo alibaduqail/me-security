@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import dev.ae2security.client.PlayerListState.Update;
+import dev.ae2security.network.EditPolicy;
 import dev.ae2security.network.PlayerSearchRequest;
 import dev.ae2security.network.PlayerSearchResult;
 import dev.ae2security.network.PolicySnapshot;
@@ -50,7 +51,7 @@ class PlayerListStateTest {
     }
 
     private PlayerSearchResult serve(PlayerSearchRequest request) {
-        return PlayerDirectorySearch.search(MENU, request.sequence(), owner, directory, policy,
+        return new PlayerDirectorySearch(directory).search(MENU, request.sequence(), policy,
                 request.query(), request.page());
     }
 
@@ -116,6 +117,28 @@ class PlayerListStateTest {
 
         assertEquals(Permission.VIEW.bit() | Permission.CRAFT.bit(), state.selection().permissions(),
                 "permission toggles on an off-page selection are still reflected");
+    }
+
+    @Test
+    void togglesKeepTheirTargetDuringOffPageRefreshButNeverFollowAQueryChange() {
+        turnTo(3);
+        state.select(2);
+        var target = state.selection().id();
+        policyChanged(policy.trust(owner, target, Permission.ALL));
+        for (var permission : Permission.editable()) {
+            assertEquals(target, state.editTarget(EditPolicy.Action.TOGGLE_PERMISSION));
+            policy = policy.trust(owner, target, policy.permissions(target) ^ permission.bit());
+            state.refresh(false);
+            assertEquals(target, state.editTarget(EditPolicy.Action.TOGGLE_PERMISSION));
+            state.accept(serve(nextRequest()));
+            assertTrue(state.searching(), "off-page lookup still pending");
+            assertNull(state.editTarget(EditPolicy.Action.TRANSFER));
+            assertNull(state.editTarget(EditPolicy.Action.REMOVE));
+        }
+        settle();
+        assertEquals(Permission.VIEW.bit(), state.selection().permissions());
+        state.setQuery("P01");
+        assertNull(state.editTarget(EditPolicy.Action.TOGGLE_PERMISSION));
     }
 
     @Test

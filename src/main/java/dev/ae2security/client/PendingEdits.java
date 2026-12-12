@@ -30,7 +30,7 @@ final class PendingEdits {
         return awaitedRequestId != BLOCKED;
     }
 
-    /** Result of the last completed blocking edit, until the next edit is issued. */
+    /** Last blocking result or rejected toggle, cleared on the next edit. */
     PolicyEditResult.Result status() {
         return status;
     }
@@ -61,6 +61,10 @@ final class PendingEdits {
         processed = result;
         // The server answers edits in order, so anything at or past the awaited id means the
         // awaited edit has been handled. Wrap-safe comparison, as ids only ever count up.
+        if (!pending() && result.requestId() == lastRequestId && result.result() != PolicyEditResult.Result.APPLIED) {
+            status = result.result();
+            return Outcome.COMPLETED;
+        }
         if (!pending() || result.requestId() - awaitedRequestId < 0) {
             return Outcome.IGNORED;
         }

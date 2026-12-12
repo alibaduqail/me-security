@@ -9,6 +9,7 @@ import java.util.function.Supplier;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import com.mojang.logging.LogUtils;
+import dev.ae2security.network.PlayerSearchResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
@@ -67,6 +68,7 @@ public final class SecuritySavedData extends SavedData {
     private final Map<UUID, String> playersView = Collections.unmodifiableMap(players);
     private record CraftedOutput(UUID terminal, UUID player, AEKey key) {}
     private final Map<CraftedOutput, Long> craftedOutputs = new HashMap<>();
+    private PlayerDirectorySearch directory = new PlayerDirectorySearch(players);
     private long directoryRevision;
     private long footprintRevision;
 
@@ -120,8 +122,14 @@ public final class SecuritySavedData extends SavedData {
         setDirty();
     }
 
+    public PlayerSearchResult searchPlayers(int menuId, int sequence, SecurityPolicy policy, String query, int page) {
+        return directory.search(menuId, sequence, policy, query, page);
+    }
+
     public void rememberPlayer(UUID id, String name) {
-        if (!Objects.equals(players.put(id, name), name)) {
+        var previous = players.put(id, name);
+        if (!Objects.equals(previous, name)) {
+            directory.update(id, previous, name);
             directoryRevision++;
             setDirty();
         }
@@ -306,6 +314,8 @@ public final class SecuritySavedData extends SavedData {
             }
             data.players.put(row.getUUID("id"), name);
         }
+        // Build once on load, before anyone opens a terminal. Later joins update a single entry.
+        data.directory = new PlayerDirectorySearch(data.players);
         for (var element : tag.getList("craftedOutputs", Tag.TAG_COMPOUND)) {
             var row = (CompoundTag) element;
             try {
