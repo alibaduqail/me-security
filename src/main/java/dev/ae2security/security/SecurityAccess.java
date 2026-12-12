@@ -92,9 +92,20 @@ public final class SecurityAccess {
 
     public static boolean allow(IGrid grid, Player player, Permission permission, boolean ownerOnly) {
         var decision = check(grid, player, permission, ownerOnly);
-        if (decision == AccessDecision.DENIED) SecurityAlarm.denied(grid, player, permission);
-        if (decision != AccessDecision.ALLOW) notice(player, decision);
+        if (decision == AccessDecision.DENIED) {
+            SecurityAlarm.denied(grid, player, permission);
+            notice(player, ownerOnly ? Component.translatable("message.ae2security.owner_required")
+                    : required(permission));
+        } else if (decision != AccessDecision.ALLOW) {
+            notice(player, decision);
+        }
         return decision == AccessDecision.ALLOW;
+    }
+
+    private static Component required(Permission permission) {
+        if (permission == Permission.VIEW) return Component.translatable("message.ae2security.denied");
+        return Component.translatable("message.ae2security.required",
+                Component.translatable("permission.ae2security." + permission.name().toLowerCase(Locale.ROOT)));
     }
 
     public static boolean transfer(IGrid grid, IActionSource source, Permission permission) {
@@ -182,13 +193,22 @@ public final class SecurityAccess {
         var decision = check(grid, player, Permission.EXTRACT, false);
         if (decision == AccessDecision.ALLOW) return amount;
         var terminal = craftingTerminal(grid);
-        if (terminal != null && player instanceof ServerPlayer serverPlayer
-                && check(grid, player, Permission.COLLECT, false) == AccessDecision.ALLOW) {
-            long available = SecuritySavedData.get(serverPlayer.server).craftedAmount(terminal, player.getUUID(), key);
-            if (available > 0) return Math.min(amount, available);
+        if (decision == AccessDecision.DENIED) {
+            Component message = required(Permission.EXTRACT);
+            if (terminal != null && player instanceof ServerPlayer serverPlayer) {
+                long available = SecuritySavedData.get(serverPlayer.server).craftedAmount(terminal, player.getUUID(), key);
+                if (check(grid, player, Permission.COLLECT, false) == AccessDecision.ALLOW) {
+                    if (available > 0) return Math.min(amount, available);
+                    message = Component.translatable("message.ae2security.nothing_to_collect");
+                } else if (available > 0) {
+                    message = required(Permission.COLLECT);
+                }
+            }
+            SecurityAlarm.denied(grid, player, Permission.EXTRACT);
+            notice(player, message);
+        } else {
+            notice(player, decision);
         }
-        if (decision == AccessDecision.DENIED) SecurityAlarm.denied(grid, player, Permission.EXTRACT);
-        notice(player, decision);
         return 0;
     }
 
@@ -279,6 +299,7 @@ public final class SecurityAccess {
                             after.permissions(player.getUUID()));
                     if (lostPermission || !SecurityAlarm.quietly(() -> opening(player, menu.getTarget(), type))) {
                         player.closeContainer();
+                        notice(player, Component.translatable("message.ae2security.access_changed"));
                     }
                 }
             }
@@ -293,7 +314,7 @@ public final class SecurityAccess {
         if (!(player instanceof ServerPlayer serverPlayer)) return;
         long tick = serverPlayer.server.getTickCount();
         String key = message.getContents() instanceof TranslatableContents translatable
-                ? translatable.getKey()
+                ? translatable.getKey() + Arrays.toString(translatable.getArgs())
                 : message.getString();
         boolean show;
         synchronized (LAST_NOTICE) {

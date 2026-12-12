@@ -240,8 +240,12 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
     public boolean onUseWithoutItem(Player player, Vec3 hitPos) {
         if (super.onUseWithoutItem(player, hitPos)) return true;
         if (player instanceof ServerPlayer serverPlayer) {
-            var policy = SecuritySavedData.get(serverPlayer.server).policy(terminalId);
-            if (policy != null && policy.isOwner(player.getUUID())) {
+            var security = SecuritySavedData.get(serverPlayer.server);
+            var policy = security.policy(terminalId);
+            if (policy == null) {
+                player.displayClientMessage(Component.translatable(security.retired(terminalId)
+                        ? "message.ae2security.retired" : "message.ae2security.unresolved"), true);
+            } else if (policy.isOwner(player.getUUID())) {
                 serverPlayer.openMenu(this, data -> {
                     data.writeBlockPos(getBlockEntity().getBlockPos());
                     data.writeEnum(getSide());

@@ -1,7 +1,6 @@
 package dev.ae2security.client;
 
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -20,6 +19,7 @@ import dev.ae2security.MESecurity;
 import dev.ae2security.menu.SecurityMenu;
 import dev.ae2security.network.EditPolicy;
 import dev.ae2security.network.PlayerSearchResult;
+import dev.ae2security.network.PolicyEditResult;
 import dev.ae2security.network.PolicySnapshot;
 import dev.ae2security.security.OwnershipConfirmation;
 import dev.ae2security.security.Permission;
@@ -152,7 +152,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
         displayed = menu.snapshot();
         if (displayed != null) players.refresh(true);
         refreshControls();
-        setInitialFocus(search);
+        setInitialFocus(popupOpen() ? transferName : search);
     }
 
     private void turnPage(int delta) {
@@ -175,11 +175,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
         refreshControls();
     }
 
-    /**
-     * While an edit is unacknowledged or the list is reloading, the selection may be stale, so
-     * clicks are ignored. The controls keep their normal look meanwhile: greying them out for
-     * the few ticks of each round trip made the whole column flicker on every click.
-     */
+    /** Only revision-sensitive actions need to wait for a refreshed selection. */
     private boolean busy() {
         return edits.pending() || players.searching();
     }
@@ -226,8 +222,10 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
     }
 
     private void cancelTransfer() {
+        if (edits.pending()) return;
         clearTransferConfirmation();
         refreshControls();
+        setFocused(transferTab);
     }
 
     /** The popup is open while the selected, still trusted player awaits confirmation. */
@@ -270,7 +268,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
             var description = Component.translatable(PermissionSwitch.key(permission) + ".description");
             button.setSelected(enabled);
             button.visible = trusted;
-            button.active = trusted;
+            button.active = trusted && !pending;
             button.setTooltip(Tooltip.create(Component.empty()
                     .append(Component.translatable(
                             enabled ? "screen.ae2security.permission_enabled"
@@ -283,15 +281,15 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
         trustButton.setMessage(Component.translatable(
                 trusted ? "screen.ae2security.remove" : "screen.ae2security.trust"));
         trustButton.visible = player != null;
-        trustButton.active = player != null;
+        trustButton.active = player != null && !busy();
 
         // Only trusted players can receive ownership.
-        transferTab.active = trusted;
-        transferTab.setTooltip(Tooltip.create(Component.translatable("screen.ae2security.transfer").append("\n")
-                .append(Component.translatable(trusted ? "screen.ae2security.transfer_warning"
-                        : "screen.ae2security.transfer_needs_trusted").withStyle(ChatFormatting.GRAY))));
+        transferTab.active = trusted && !busy();
+        transferTab.setTooltip(Tooltip.create(Component.translatable(trusted
+                ? "screen.ae2security.transfer" : "screen.ae2security.transfer_needs_trusted")));
         boolean confirming = popupOpen();
-        transferName.active = confirming && !pending && !searchPending;
+        popup.cancel.active = !pending;
+        transferName.active = confirming && !pending;
         popup.confirm.active = confirming && !pending && !searchPending
                 && OwnershipConfirmation.matches(player.name(), transferInput);
     }
@@ -302,8 +300,8 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
 
     private void send(EditPolicy.Action action, int mask, String confirmation) {
         var snapshot = menu.snapshot();
-        var player = players.selection();
-        if (snapshot == null || player == null || players.searching()) {
+        var target = players.editTarget(action);
+        if (snapshot == null || target == null) {
             return;
         }
 
@@ -315,7 +313,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
             return;
         }
         lastEditWasTransfer = action == EditPolicy.Action.TRANSFER;
-        PacketDistributor.sendToServer(new EditPolicy(menu.containerId, requestId, snapshot.revision(), player.id(),
+        PacketDistributor.sendToServer(new EditPolicy(menu.containerId, requestId, snapshot.revision(), target,
                 action, mask, confirmation));
         refreshControls();
     }
@@ -345,8 +343,9 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
         }
         var edit = edits.accept(menu.editResult());
         if (edit != PendingEdits.Outcome.IGNORED) {
-            // A lost acknowledgement leaves the outcome unknown, so reload what the server holds.
-            if (edit == PendingEdits.Outcome.SUPERSEDED) players.refresh(false);
+            // A lost acknowledgement or a refused toggle may not come with a new snapshot.
+            if (edit == PendingEdits.Outcome.SUPERSEDED || edits.status() == PolicyEditResult.Result.REFRESH)
+                players.refresh(false);
             refreshControls();
         }
         pageScroll.tick();
@@ -393,6 +392,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (popupOpen()) {
+            if (transferName.isMouseOver(mouseX, mouseY)) setFocused(transferName);
             popup.mouseClicked(mouseX, mouseY, button);
             return true;
         }
@@ -400,7 +400,17 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
             followScrollbar();
             return true;
         }
+        if (button == 1 && searchBox.contains((int) mouseX - leftPos, (int) mouseY - topPos)) {
+            search.setValue("");
+            setFocused(search);
+            return true;
+        }
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
+        // Minecraft focuses the clicked tab after its callback opens the popup.
+        if (popupOpen()) {
+            setFocused(transferName);
+            return true;
+        }
         // A clicked button keeps keyboard focus, and focus draws the hover look, so a switch
         // stayed highlighted after the mouse left it. Only keyboard navigation should focus it.
         if (getFocused() instanceof AbstractButton) setFocused(null);
@@ -468,22 +478,13 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
                 8, 17, muted);
 
         if (players.players().isEmpty()) {
-            SecurityGui.centeredIn(graphics, style, font, listBox, Component.translatable(players.searching()
-                    ? "screen.ae2security.searching" : "screen.ae2security.no_players"));
-        }
-        // The access panel has no name heading; its player is the highlighted row. When that
-        // row is on another page (trusting re-sorts the list), their name goes under the list.
-        var selected = players.selection();
-        if (selected != null && !SecurityScreenText.isListed(players.players(), selected)) {
-            int width = scrollBox.getX() + scrollBox.getWidth() - listBox.getX() - 1;
-            String label = SecurityScreenText.firstThatFits(List.of(
-                    Component.translatable("screen.ae2security.selected_elsewhere", selected.name()).getString(),
-                    selected.name()), width, font::width);
-            SecurityGui.text(graphics, font, font.plainSubstrByWidth(label, width), listBox.getX() + 1,
-                    listBox.getY() + listBox.getHeight() + 3, text);
+            String key = players.searching() ? "screen.ae2security.searching"
+                    : players.query().isEmpty() ? "screen.ae2security.empty" : "screen.ae2security.no_players";
+            SecurityGui.centeredIn(graphics, style, font, listBox, Component.translatable(key));
         }
 
-        access.draw(graphics, players.selection(), lastEditWasTransfer ? null : edits.status(), popupOpen());
+        access.draw(graphics, players.selection(), !players.players().isEmpty(),
+                lastEditWasTransfer ? null : edits.status(), popupOpen());
     }
 
     @Override

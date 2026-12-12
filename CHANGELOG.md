@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.2 - 2026-12-12
+
+### Fixed
+
+- The Security Terminal now applies rapid permission changes while the player list refreshes. Previously, some clicks could be ignored, leaving permissions enabled after you tried to revoke them.
+- Clicking the ownership transfer arrow now focuses the confirmation field so you can type the player's name immediately.
+- Access notices stay visible over open menus and wrap on smaller screens. Players are told when a permission change closes their menu.
+- Interacting with a Security Terminal during a conflict no longer triggers the intrusion alarm or Security Emitters.
+- Retired terminals now identify themselves correctly. The retirement command no longer claims the entire network is unprotected when another terminal is still active.
+
+### Changed
+
+- The selected player's name stays above their permissions, even if trusting them moves their row to another page. Right-click the search field to clear it.
+- Shortened tooltips and expanded the in-game guide with setup instructions, collection examples and emitter behavior.
+- The server now indexes player names when loading world data, making large player directories faster to browse.
+
+### Compatibility
+
+- No save format or network protocol changes from 1.3.1. Update both the client and server for all fixes.
+- Minecraft 1.21.1, NeoForge 21.1.250 or newer 21.1.x, AE2 19.2.20 and GuideME 21.1.1 or newer. AE2 Wireless Terminals 19.5.1 remains optional.
+
 ## 1.3.1 - 2026-12-08
 
 ### Changed

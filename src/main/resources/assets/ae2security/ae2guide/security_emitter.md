@@ -17,7 +17,7 @@ item_ids:
 The Security Emitter works like a [level emitter](ae2:items-blocks-machines/level_emitter.md),
 but it reacts to security instead of stock. When someone is denied an action on a network
 protected by a [Security Terminal](security_terminal.md), it emits a short redstone pulse,
-two ticks long like an observer's. Every denied action gives its own pulse. What the signal drives is up
+two ticks long like an observer's. Further attempts during a pulse do not restart or extend it. What the signal drives is up
 to you: a lamp, a note block, a door, or a latch that stays on until you reset it.
 
 <br clear="all" />

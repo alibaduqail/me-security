@@ -21,7 +21,7 @@ import org.lwjgl.glfw.GLFW;
  * the Security menu does not support, so this is an overlay owned by the screen: the screen
  * routes all input here while it is open.
  * <p>
- * The warning lives in the toolbar tab's tooltip; the popup only asks for the name. A pending
+ * The warning stays visible throughout confirmation. A pending
  * or failed transfer replaces the prompt line, so the layout never moves.
  */
 final class TransferPopup {
@@ -29,9 +29,9 @@ final class TransferPopup {
     static final int WIDTH = 196;
     private static final int MARGIN = 8;
     private static final int TITLE_Y = 7;
-    private static final int PROMPT_Y = 21;
-    private static final int FIELD_Y = 32;
-    private static final int BUTTONS_Y = 50;
+    private static final int PROMPT_Y = 33;
+    private static final int FIELD_Y = 44;
+    private static final int BUTTONS_Y = 62;
     private static final int BUTTON_GAP = 4;
     private static final int BUTTON_HEIGHT = 18;
     private static final int HEIGHT = BUTTONS_Y + BUTTON_HEIGHT + 7;
@@ -113,6 +113,8 @@ final class TransferPopup {
         int left = x + MARGIN;
         SecurityGui.text(graphics, font, Component.translatable("screen.ae2security.transfer"), left, y + TITLE_Y,
                 text);
+        drawLine(graphics, Component.translatable("screen.ae2security.transfer_warning"), left, y + 20, inner,
+                SecurityGui.color(style, PaletteColor.ERROR));
         if (pending || status != null) {
             var message = Component.translatable(pending ? "screen.ae2security.pending"
                     : "screen.ae2security.edit_result." + status.name().toLowerCase(Locale.ROOT));

@@ -1,71 +1,79 @@
 package dev.ae2security.security;
 
-import java.util.Comparator;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Map;
-import java.util.PriorityQueue;
 import java.util.UUID;
 
 import dev.ae2security.network.PlayerSearchResult;
 import dev.ae2security.network.PolicySnapshot;
 
-/** Stable, complete directory filtering with a fixed-size response. */
+/** World-local name order. Trust and permissions are always read from the current policy. */
 public final class PlayerDirectorySearch {
-    private PlayerDirectorySearch() {}
+    private record Entry(UUID id, String name, String folded, String uuid) {
+        Entry(UUID id, String name) {
+            this(id, name, name.toLowerCase(Locale.ROOT), id.toString());
+        }
 
-    public static PlayerSearchResult search(int menuId, int sequence, UUID owner,
-            Map<UUID, String> known, SecurityPolicy policy, String query, int page) {
+        boolean matches(String filter) {
+            return filter.isEmpty() || folded.contains(filter) || uuid.contains(filter);
+        }
+    }
+
+    private static final Comparator<Entry> ORDER = Comparator.comparing(Entry::name, String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(Entry::id);
+    private final ArrayList<Entry> ordered;
+    private final Map<UUID, String> names;
+
+    public PlayerDirectorySearch(Map<UUID, String> names) {
+        this.names = names;
+        ordered = new ArrayList<>(names.size());
+        names.forEach((id, name) -> ordered.add(new Entry(id, name)));
+        ordered.sort(ORDER);
+    }
+
+    void update(UUID id, String previous, String name) {
+        if (previous != null) ordered.remove(Collections.binarySearch(ordered, new Entry(id, previous), ORDER));
+        var entry = new Entry(id, name);
+        ordered.add(-1 - Collections.binarySearch(ordered, entry, ORDER), entry);
+    }
+
+    public PlayerSearchResult search(int menuId, int sequence, SecurityPolicy policy, String query, int page) {
         if (page < 0 || query.length() > 64) throw new IllegalArgumentException("Invalid directory query");
         var filter = query.toLowerCase(Locale.ROOT);
-        var order = Comparator.<Map.Entry<UUID, String>, Boolean>comparing(
-                        entry -> !policy.trusted().containsKey(entry.getKey()))
-                .thenComparing(Map.Entry::getValue, String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(Map.Entry::getKey);
         long first = (long) page * PlayerSearchResult.PAGE_SIZE;
-        long possible = (long) known.size() + policy.trusted().size();
-        int capacity = first >= possible ? 0 : (int) Math.min(Integer.MAX_VALUE,
-                Math.min(possible, first + PlayerSearchResult.PAGE_SIZE));
-        var top = new PriorityQueue<Map.Entry<UUID, String>>(Math.max(1, capacity), order.reversed());
-        int total = 0;
-        for (var entry : known.entrySet()) {
-            if (!entry.getKey().equals(owner) && matches(entry, filter)) {
-                total++;
-                keep(top, entry, capacity, order);
-            }
-        }
+        var rows = new ArrayList<PolicySnapshot.PlayerEntry>(PlayerSearchResult.PAGE_SIZE);
+
+        // A trusted UUID can predate the directory. Include it once, under its UUID until it next joins.
+        var trusted = new ArrayList<Entry>();
+        int missing = 0;
         for (var id : policy.trusted().keySet()) {
-            if (id.equals(owner) || known.containsKey(id)) continue;
-            var entry = Map.entry(id, id.toString());
-            if (matches(entry, filter)) {
-                total++;
-                keep(top, entry, capacity, order);
+            var name = names.get(id);
+            if (name == null) missing++;
+            var entry = new Entry(id, name == null ? id.toString() : name);
+            if (entry.matches(filter)) trusted.add(entry);
+        }
+        trusted.sort(ORDER);
+        for (long i = first; i < trusted.size() && rows.size() < PlayerSearchResult.PAGE_SIZE; i++) {
+            var entry = trusted.get((int) i);
+            rows.add(new PolicySnapshot.PlayerEntry(entry.id(), entry.name(), true, policy.permissions(entry.id())));
+        }
+        int total = trusted.size();
+        for (var entry : ordered) {
+            // An unfiltered page already has an exact count. Stop as soon as its six rows are filled.
+            if (filter.isEmpty() && rows.size() == PlayerSearchResult.PAGE_SIZE) {
+                total = ordered.size() + missing - (names.containsKey(policy.owner()) ? 1 : 0);
+                break;
             }
+            if (entry.id().equals(policy.owner()) || policy.trusted().containsKey(entry.id())
+                    || !entry.matches(filter)) continue;
+            if (total >= first && rows.size() < PlayerSearchResult.PAGE_SIZE) {
+                rows.add(new PolicySnapshot.PlayerEntry(entry.id(), entry.name(), false, 0));
+            }
+            total++;
         }
-        var sorted = new ArrayList<>(top);
-        sorted.sort(order);
-        int from = first > sorted.size() ? sorted.size() : (int) first;
-        int to = Math.min(sorted.size(), from + PlayerSearchResult.PAGE_SIZE);
-        var entries = sorted.subList(from, to).stream()
-                .map(entry -> new PolicySnapshot.PlayerEntry(entry.getKey(), entry.getValue(),
-                        policy.trusted().containsKey(entry.getKey()), policy.permissions(entry.getKey())))
-                .toList();
-        return new PlayerSearchResult(menuId, sequence, page, total, false, entries);
-    }
-
-    private static boolean matches(Map.Entry<UUID, String> entry, String filter) {
-        return entry.getValue().toLowerCase(Locale.ROOT).contains(filter)
-                || entry.getKey().toString().contains(filter);
-    }
-
-    private static void keep(PriorityQueue<Map.Entry<UUID, String>> top,
-            Map.Entry<UUID, String> entry, int capacity,
-            Comparator<Map.Entry<UUID, String>> order) {
-        if (capacity == 0) return;
-        if (top.size() < capacity) top.add(entry);
-        else if (order.compare(entry, top.peek()) < 0) {
-            top.remove();
-            top.add(entry);
-        }
+        return new PlayerSearchResult(menuId, sequence, page, total, false, rows);
     }
 }

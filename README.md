@@ -2,7 +2,7 @@
 
 ME Security is a NeoForge addon for Applied Energistics 2 that restores a classic-inspired ME Security Terminal. The terminal is an AE2 cable part; attaching it makes an ME grid private to its owner and lets that owner grant per-player access.
 
-The current release is **1.3.1**. Its payload protocol (version 6) is incompatible with 1.1.0 and
+The current release is **1.3.2**. Its payload protocol (version 6) is incompatible with 1.1.0 and
 earlier, so clients and servers must update together. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 ME Security is licensed under the GNU Lesser General Public License v3.0 or later.
 
@@ -60,7 +60,7 @@ An upgrade card (an advanced card and a wireless receiver) for AE2's wireless an
 
 ### Security Emitter
 
-The ME Security Emitter is a level-emitter-style cable part (crafted from a level emitter and an engineering processor) that emits a two-tick redstone pulse, like an observer's, when an action is denied on its network; every denial gives its own pulse. What the signal drives is up to the player. Like a level emitter, it powers the block in front of it, needs a powered network and uses no channel. Its screen, which only the network's owner can open, has two settings:
+The ME Security Emitter is a level-emitter-style cable part (crafted from a level emitter and an engineering processor) that emits a two-tick redstone pulse, like an observer's, when an action is denied on its network. Attempts during an active pulse do not restart or extend it. What the signal drives is up to the player. Like a level emitter, it powers the block in front of it, needs a powered network and uses no channel. Its screen, which only the network's owner can open, has two settings:
 
 | Setting | Options |
 |---|---|
@@ -94,7 +94,7 @@ Operators (permission level 2 or higher) can recover networks whose owner is gon
 | `/mesecurity info` | Shows the terminal of the network you are looking at: its UUID, owner, trusted players with their permissions, and a conflict or unresolved warning. |
 | `/mesecurity info <terminal UUID>` | The same for a terminal by UUID. Works from the server console. |
 | `/mesecurity setowner <terminal UUID> <player>` | Makes an online or previously seen player (matched by name, ignoring case) the owner. Trusted entries remain and the previous owner loses access, like an in-game transfer. |
-| `/mesecurity retire <terminal UUID>` | Ends the terminal's policy. The network becomes unprotected and the leftover part is ordinary hardware. Use it on a terminal reported as unresolved. |
+| `/mesecurity retire <terminal UUID>` | Ends the terminal's policy. The retired part becomes ordinary hardware. Other active terminals still protect their networks. Use it on a terminal reported as unresolved. |
 | `/mesecurity bypass` | Toggles an admin bypass for yourself. While on, every ME Security check passes for you and you can remove any Security Terminal. It does not open the owner screen (use `setowner` for that), is kept in memory only, and ends on logout or server stop. Each toggle is logged. |
 
 A terminal placed with no owning player, such as by an automated placer that has no player profile, is retired immediately and protects nothing instead of locking its network.
