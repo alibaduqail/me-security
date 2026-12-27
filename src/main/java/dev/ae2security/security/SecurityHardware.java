@@ -56,14 +56,24 @@ public final class SecurityHardware {
                 || host instanceof CableBusBlockEntity;
     }
 
+    /** The networks of a block and, for a formed multiblock such as a crafting CPU, of every other member. */
     static Networks networks(BlockEntity host) {
         var result = new Networks();
-        collect(host, result, Collections.newSetFromMap(new IdentityHashMap<>()));
+        if (!gridHost(host)) return result;
+        collect(host, result);
+        // Every member reports the same cluster, so it is walked once here and never again per member: an open
+        // crafting CPU screen asks this several times a tick, and a CPU can have thousands of blocks.
+        if (host instanceof IAEMultiBlock<?> multiblock && multiblock.getCluster() != null) {
+            var members = multiblock.getCluster().getBlockEntities();
+            while (members.hasNext()) {
+                var member = members.next();
+                if (member != host && gridHost(member)) collect(member, result);
+            }
+        }
         return result;
     }
 
-    private static void collect(BlockEntity host, Networks result, Set<BlockEntity> visited) {
-        if (!gridHost(host) || !visited.add(host)) return;
+    private static void collect(BlockEntity host, Networks result) {
         if (host instanceof CableBusBlockEntity cableBus) {
             var center = cableBus.getPart(null);
             if (center != null) collect(center, result);
@@ -78,11 +88,7 @@ public final class SecurityHardware {
                 if (node != null) result.add(node);
             }
         } else if (host instanceof IInWorldGridNodeHost generic) {
-            collect(generic, result);
-        }
-        if (host instanceof IAEMultiBlock<?> multiblock && multiblock.getCluster() != null) {
-            var members = multiblock.getCluster().getBlockEntities();
-            while (members.hasNext()) collect(members.next(), result, visited);
+            collectSides(generic, result);
         }
     }
 
@@ -90,7 +96,7 @@ public final class SecurityHardware {
      * A host outside AE2's networked block-entity hierarchy reports its nodes per side. A host that reports no
      * node at all has not joined a grid yet and is unresolved, like a native host whose main node is missing.
      */
-    private static void collect(IInWorldGridNodeHost host, Networks result) {
+    private static void collectSides(IInWorldGridNodeHost host, Networks result) {
         boolean found = host instanceof IActionHost actionHost && addPresent(actionHost.getActionableNode(), result);
         for (var side : Direction.values()) found |= addPresent(host.getGridNode(side), result);
         if (!found) result.unresolved = true;
