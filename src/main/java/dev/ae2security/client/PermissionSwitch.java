@@ -23,6 +23,7 @@ final class PermissionSwitch extends AECheckbox {
     private final ScreenStyle style;
     private final Icon icon;
     private final Runnable onToggle;
+    private boolean trusted;
 
     PermissionSwitch(ScreenStyle style, Icon icon, Component name, int x, int y, int width, Runnable onToggle) {
         super(x, y, width, HEIGHT, style, name);
@@ -46,6 +47,12 @@ final class PermissionSwitch extends AECheckbox {
         };
     }
 
+    /** @param trusted false for a player who holds nothing yet, whose switches are faded but still work */
+    void show(boolean on, boolean trusted) {
+        setSelected(on);
+        this.trusted = trusted;
+    }
+
     @Override
     public void onPress() {
         onToggle.run();
@@ -61,13 +68,14 @@ final class PermissionSwitch extends AECheckbox {
         SecurityGui.iconSlot(graphics, icon, x, y, on ? 1f : 0.4f);
 
         var font = Minecraft.getInstance().font;
-        int textColor = SecurityGui.color(style, active ? PaletteColor.DEFAULT_TEXT_COLOR : PaletteColor.MUTED_TEXT_COLOR);
+        int textColor = active && trusted ? SecurityGui.color(style, PaletteColor.DEFAULT_TEXT_COLOR)
+                : SecurityGui.secondaryColor(style);
         int labelWidth = width - 22 - SWITCH_WIDTH - 4;
         SecurityGui.text(graphics, font, font.plainSubstrByWidth(getMessage().getString(), labelWidth),
                 x + 22, y + 5, textColor);
 
         String image = on ? (hovered ? "switchOnHover" : "switchOn") : (hovered ? "switchOffHover" : "switchOff");
-        style.getImage(image).copy().opacity(active ? 1f : 0.5f)
+        style.getImage(image).copy().opacity(active && (trusted || hovered) ? 1f : 0.5f)
                 .dest(x + width - SWITCH_WIDTH, y + 3).blit(graphics);
     }
 }

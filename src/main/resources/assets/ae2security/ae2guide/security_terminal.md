@@ -37,17 +37,18 @@ Right-click its face to manage access. Only its owner can open this screen.
 
 ## Trusting a player
 
-1. Search for a player who has joined the server, using their name or UUID. Right-click the search field to clear it.
-2. Select their row. The name above the switches always shows who you are editing.
-   Trusted players move to the top, even if that takes them to another page.
-   Scroll or drag the scrollbar to change pages. The five lights below a trusted
-   player's name match the switches from top to bottom, starting with Insert on the left.
-3. Click **Trust player**. Trust allows viewing storage and crafting information.
-4. Enable any additional permissions with the switches below their name. A switch
-   pushed to the right, shown in blue, means the permission is on.
+1. Find the player. The tabs show who is **Trusted**, who is **Online** and **All** players who
+   have joined the server. You can also search by name or UUID; right-click the search field to clear it.
+2. Select their row. Their name and face appear above the switches, so you always see who you
+   are editing. A green dot on a face means the player is online, and the line under each name
+   says what they may do. Scroll or drag the scrollbar to change pages.
+3. Click **Trust player** to let them view storage and crafting information, or turn on a
+   permission straight away, which trusts them with it.
+4. Turn the other permissions on or off with the switches. A switch pushed to the right,
+   shown in blue, means the permission is on.
 
 New trusted players start with viewing access only. **Remove trust** revokes all
-their access. Reducing permissions closes that player's affected open ME screen;
+their access and forgets their permissions, so it asks you to click twice. Reducing permissions closes that player's affected open ME screen;
 subsequent actions use the new permissions immediately.
 
 ## Permissions
@@ -105,7 +106,11 @@ The terminal notices when a player you have not trusted is denied on your networ
 whether they tried to open a terminal, take items, build, or break something. A
 trusted player who only lacks one permission is never reported.
 
-To hear about it, put an [Intrusion Alert Card](intrusion_alert_card.md) in a wireless
+The line at the bottom of the terminal's screen shows the last attempt. Click it, or the red sign
+on the left of the screen, to see the last 20: who tried what, how often and how long ago. Click an
+attempt to select that player.
+
+To hear about it as it happens, put an [Intrusion Alert Card](intrusion_alert_card.md) in a wireless
 terminal linked to the network and carry it. For a redstone signal, add a
 [Security Emitter](security_emitter.md) to the network.
 

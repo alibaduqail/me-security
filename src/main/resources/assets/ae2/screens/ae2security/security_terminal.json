@@ -4,7 +4,7 @@
   "includes": ["../common/common.json"],
   "generatedBackground": {
     "width": 282,
-    "height": 190
+    "height": 214
   },
   "images": {
     "well": {
@@ -52,16 +52,23 @@
       "width": 135,
       "height": 12
     },
+    "filters": {
+      "$comment": "Three tabs side by side: trusted, online, all.",
+      "left": 7,
+      "top": 43,
+      "width": 135,
+      "height": 13
+    },
     "playerList": {
       "$comment": "Six 20px rows (one server page), 1px apart, inside a 1px frame.",
       "left": 7,
-      "top": 43,
+      "top": 59,
       "width": 124,
       "height": 127
     },
     "playerScrollbar": {
       "left": 133,
-      "top": 43,
+      "top": 59,
       "width": 9,
       "height": 127
     },
@@ -69,7 +76,32 @@
       "left": 150,
       "top": 28,
       "width": 124,
-      "height": 142
+      "height": 158
+    },
+    "lastDenial": {
+      "left": 7,
+      "top": 189,
+      "width": 267,
+      "height": 18
+    },
+    "denialLog": {
+      "$comment": "Takes the place of the list and the details. Same six rows, full width.",
+      "left": 7,
+      "top": 43,
+      "width": 256,
+      "height": 127
+    },
+    "denialLogScrollbar": {
+      "left": 265,
+      "top": 43,
+      "width": 9,
+      "height": 127
+    },
+    "denialLogBack": {
+      "left": 7,
+      "top": 188,
+      "width": 60,
+      "height": 18
     }
   }
 }

@@ -7,8 +7,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 public record PolicySnapshot(int menuId, UUID owner, String ownerName, long revision, String status,
-        long directoryRevision) implements CustomPacketPayload {
-    public record PlayerEntry(UUID id, String name, boolean trusted, int permissions) {}
+        long directoryRevision, boolean hasTrusted) implements CustomPacketPayload {
+    public record PlayerEntry(UUID id, String name, boolean trusted, int permissions, boolean online) {}
     public static final Type<PolicySnapshot> TYPE = new Type<>(MESecurity.id("policy_snapshot"));
     public static final StreamCodec<RegistryFriendlyByteBuf, PolicySnapshot> CODEC = StreamCodec.of(
             PolicySnapshot::write, PolicySnapshot::read);
@@ -22,6 +22,7 @@ public record PolicySnapshot(int menuId, UUID owner, String ownerName, long revi
         buffer.writeLong(snapshot.revision());
         buffer.writeUtf(snapshot.status(), 64);
         buffer.writeLong(snapshot.directoryRevision());
+        buffer.writeBoolean(snapshot.hasTrusted());
     }
 
     private static PolicySnapshot read(RegistryFriendlyByteBuf buffer) {
@@ -30,6 +31,6 @@ public record PolicySnapshot(int menuId, UUID owner, String ownerName, long revi
         String name = buffer.readUtf(64);
         long revision = buffer.readLong();
         String status = buffer.readUtf(64);
-        return new PolicySnapshot(menuId, owner, name, revision, status, buffer.readLong());
+        return new PolicySnapshot(menuId, owner, name, revision, status, buffer.readLong(), buffer.readBoolean());
     }
 }

@@ -2,6 +2,7 @@ package dev.ae2security.security;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import appeng.api.stacks.AEItemKey;
@@ -344,5 +345,54 @@ class SecuritySavedDataTest {
         var restored = SecuritySavedData.load(saved, RegistryAccess.EMPTY);
         assertEquals(Set.of(chunk(0, 0), new SecuritySavedData.ChunkKey("minecraft:the_nether", 1, 2)),
                 restored.footprint(terminal));
+    }
+
+    @Test void deniedAttemptsOfOneKindAreCountedTogetherNewestFirst() {
+        var terminal = UUID.randomUUID();
+        var guest = UUID.randomUUID();
+        var other = UUID.randomUUID();
+        var data = new SecuritySavedData();
+        data.recordDenial(terminal, guest, "Guest", Permission.VIEW, 0);
+        assertTrue(data.denials(terminal).isEmpty(), "a terminal without a policy keeps no log");
+        data.create(terminal, UUID.randomUUID());
+
+        data.recordDenial(terminal, guest, "Guest", Permission.EXTRACT, 100_000);
+        var first = data.denials(terminal);
+        data.recordDenial(terminal, guest, "Guest", Permission.EXTRACT, 100_999);
+        assertSame(first, data.denials(terminal), "checks failed by the same click change nothing");
+        data.recordDenial(terminal, other, "Other", Permission.EXTRACT, 101_000);
+        data.recordDenial(terminal, guest, "Guest", Permission.EXTRACT, 102_000);
+        data.recordDenial(terminal, guest, "Guest", Permission.BUILD, 103_000);
+        assertEquals(List.of(
+                new SecuritySavedData.Denial(guest, "Guest", Permission.BUILD, 1, 103_000),
+                new SecuritySavedData.Denial(guest, "Guest", Permission.EXTRACT, 2, 102_000),
+                new SecuritySavedData.Denial(other, "Other", Permission.EXTRACT, 1, 101_000)), data.denials(terminal));
+
+        data.recordDenial(terminal, guest, "Guest", Permission.EXTRACT, 10_000_000);
+        assertEquals(4, data.denials(terminal).size(), "a much later attempt is a new entry");
+        assertEquals(1, data.denials(terminal).getFirst().count());
+        data.retire(terminal);
+        assertTrue(data.denials(terminal).isEmpty());
+    }
+
+    @Test void theDenialLogIsBoundedAndSurvivesSaveAndLoad() {
+        var terminal = UUID.randomUUID();
+        var data = new SecuritySavedData();
+        data.create(terminal, UUID.randomUUID());
+        for (int i = 0; i < SecuritySavedData.MAX_DENIALS + 5; i++) {
+            data.recordDenial(terminal, new UUID(1, i), "n".repeat(100), Permission.VIEW, i);
+        }
+        assertEquals(SecuritySavedData.MAX_DENIALS, data.denials(terminal).size());
+        assertEquals(new UUID(1, SecuritySavedData.MAX_DENIALS + 4), data.denials(terminal).getFirst().player());
+        assertEquals(64, data.denials(terminal).getFirst().name().length(), "the most the packet can carry");
+
+        var saved = data.save(new CompoundTag(), RegistryAccess.EMPTY);
+        assertEquals(data.denials(terminal), SecuritySavedData.load(saved, RegistryAccess.EMPTY).denials(terminal));
+
+        var rows = saved.getList("policies", Tag.TAG_COMPOUND).getCompound(0).getList("denials", Tag.TAG_COMPOUND);
+        rows.getCompound(0).putString("permission", "FROM_A_NEWER_VERSION");
+        rows.getCompound(1).remove("player");
+        assertEquals(SecuritySavedData.MAX_DENIALS - 2,
+                SecuritySavedData.load(saved, RegistryAccess.EMPTY).denials(terminal).size(), "bad entries are dropped");
     }
 }

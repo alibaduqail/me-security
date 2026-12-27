@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Denied attempts log.** The Security Terminal keeps the last 20 times a stranger was denied on its network: who tried what, how often and how long ago. The latest one shows at the bottom of the screen. Click it, or the new button on the left, for the rest, and click an attempt to select that player.
+- Tabs above the player list for trusted, online and all players. The screen opens on the trusted ones.
+- Player faces, a dot for who is online, and a line under each name that says what the player may do, in place of the five unlabeled lights.
+
+### Changed
+
+- You can turn on a permission for a player who is not trusted yet. That trusts them with it, in one click.
+- **Remove trust** asks for a second click, because trusting the player again does not bring their permissions back.
+- The search field no longer takes focus when the screen opens, so the inventory key closes the screen again. If you turned on AE2's option to focus the search field, it still does.
+
+### Compatibility
+
+- The network protocol changed to version 7, so the client and the server must both update.
+- The save format is unchanged. An older version ignores the log and drops it the next time it saves.
+
 ## 1.3.3 - 2026-12-27
 
 ### Fixed

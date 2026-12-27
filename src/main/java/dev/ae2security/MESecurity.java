@@ -73,6 +73,7 @@ public final class MESecurity {
         bus.addListener(SecurityPayloads::register);
         bus.addListener(this::gameTests);
         NeoForge.EVENT_BUS.addListener(this::login);
+        NeoForge.EVENT_BUS.addListener(this::logout);
         NeoForge.EVENT_BUS.addListener(this::blockBreak);
         NeoForge.EVENT_BUS.addListener(this::protectHardwareFromExplosions);
         NeoForge.EVENT_BUS.addListener(SecurityWorldEvents::livingDestroy);
@@ -95,7 +96,14 @@ public final class MESecurity {
     }
     private void login(PlayerEvent.PlayerLoggedInEvent event) {
         var player = event.getEntity();
-        if (player.getServer() != null) SecuritySavedData.get(player.getServer()).rememberPlayer(player.getUUID(), player.getGameProfile().getName());
+        if (player.getServer() == null) return;
+        var data = SecuritySavedData.get(player.getServer());
+        data.rememberPlayer(player.getUUID(), player.getGameProfile().getName());
+        data.presenceChanged();
+    }
+    private void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        var server = event.getEntity().getServer();
+        if (server != null) SecuritySavedData.get(server).presenceChanged();
     }
     private void blockBreak(BlockEvent.BreakEvent event) {
         if (event.getPlayer() != null

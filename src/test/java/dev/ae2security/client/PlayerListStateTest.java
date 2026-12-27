@@ -11,10 +11,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import dev.ae2security.client.PlayerListState.Update;
 import dev.ae2security.network.EditPolicy;
+import dev.ae2security.network.PlayerFilter;
 import dev.ae2security.network.PlayerSearchRequest;
 import dev.ae2security.network.PlayerSearchResult;
 import dev.ae2security.network.PolicySnapshot;
@@ -33,6 +35,7 @@ class PlayerListStateTest {
     private final List<PlayerSearchRequest> sent = new ArrayList<>();
     private final PlayerListState state = new PlayerListState();
     private SecurityPolicy policy = SecurityPolicy.create(owner);
+    private Set<UUID> online = Set.of();
     private Update lastUpdate;
 
     PlayerListStateTest() {
@@ -51,8 +54,7 @@ class PlayerListStateTest {
     }
 
     private PlayerSearchResult serve(PlayerSearchRequest request) {
-        return new PlayerDirectorySearch(directory).search(MENU, request.sequence(), policy,
-                request.query(), request.page());
+        return new PlayerDirectorySearch(directory).search(request, policy, online);
     }
 
     /** Ticks until the next request is due and returns it without answering. */
@@ -255,6 +257,62 @@ class PlayerListStateTest {
         assertEquals(4, state.lastPage());
         assertEquals(6, state.players().size());
         assertFalse(state.searching());
+    }
+
+    @Test
+    void changingTheFilterKeepsTheSelectionEvenWhenItIsNoLongerListed() {
+        online = Set.of(id(30), id(31));
+        assertTrue(state.select(4));
+        var selected = state.selection().id();
+
+        state.setFilter(PlayerFilter.ONLINE);
+        settle();
+
+        assertEquals(List.of(id(30), id(31)), listedIds());
+        assertEquals(selected, state.selection().id());
+        assertFalse(state.selection().trusted());
+        state.setFilter(PlayerFilter.TRUSTED);
+        settle();
+        assertTrue(state.players().isEmpty());
+        assertEquals(selected, state.selection().id());
+    }
+
+    @Test
+    void removingTrustUnderTheTrustedFilterKeepsThePlayerSelected() {
+        policyChanged(policy.trust(owner, id(7), Permission.ALL));
+        state.setFilter(PlayerFilter.TRUSTED);
+        settle();
+        assertTrue(state.select(0));
+
+        policyChanged(policy.remove(owner, id(7)));
+
+        assertTrue(state.players().isEmpty());
+        assertEquals(id(7), state.selection().id());
+        assertFalse(state.selection().trusted(), "so that a removal can still be undone from here");
+    }
+
+    @Test
+    void showingAPlayerFromTheLogFindsThemWithFreshDataUnlessTheServerDoesNotKnowThem() {
+        policyChanged(policy.trust(owner, id(35), Permission.INSERT.bit()));
+        state.setQuery("p0");
+        settle();
+        state.setFilter(PlayerFilter.TRUSTED);
+        settle();
+
+        state.show(id(35), name(35));
+        settle();
+        assertEquals(PlayerFilter.ALL, state.filter());
+        assertEquals("", state.query());
+        assertTrue(state.selection().trusted());
+
+        state.show(id(36), name(36));
+        settle();
+        assertEquals(id(36), state.selection().id());
+        assertFalse(listedIds().contains(id(36)), "found although it is on a later page");
+
+        state.show(new UUID(5, 5), "[Machine]");
+        settle();
+        assertNull(state.selection());
     }
 
     @Test

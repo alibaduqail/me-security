@@ -4,9 +4,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Locale;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
+import dev.ae2security.network.PlayerFilter;
+import dev.ae2security.network.PlayerSearchRequest;
 import dev.ae2security.network.PlayerSearchResult;
 import dev.ae2security.network.PolicySnapshot;
 
@@ -40,7 +44,14 @@ public final class PlayerDirectorySearch {
         ordered.add(-1 - Collections.binarySearch(ordered, entry, ORDER), entry);
     }
 
-    public PlayerSearchResult search(int menuId, int sequence, SecurityPolicy policy, String query, int page) {
+    /**
+     * One page of the players the filter lets through, trusted players first.
+     *
+     * @param online the players on the server right now
+     */
+    public PlayerSearchResult search(PlayerSearchRequest request, SecurityPolicy policy, Set<UUID> online) {
+        var query = request.query();
+        int page = request.page();
         if (page < 0 || query.length() > 64) throw new IllegalArgumentException("Invalid directory query");
         var filter = query.toLowerCase(Locale.ROOT);
         long first = (long) page * PlayerSearchResult.PAGE_SIZE;
@@ -52,28 +63,45 @@ public final class PlayerDirectorySearch {
         for (var id : policy.trusted().keySet()) {
             var name = names.get(id);
             if (name == null) missing++;
+            if (request.filter() == PlayerFilter.ONLINE && !online.contains(id)) continue;
             var entry = new Entry(id, name == null ? id.toString() : name);
             if (entry.matches(filter)) trusted.add(entry);
         }
         trusted.sort(ORDER);
         for (long i = first; i < trusted.size() && rows.size() < PlayerSearchResult.PAGE_SIZE; i++) {
             var entry = trusted.get((int) i);
-            rows.add(new PolicySnapshot.PlayerEntry(entry.id(), entry.name(), true, policy.permissions(entry.id())));
+            rows.add(new PolicySnapshot.PlayerEntry(entry.id(), entry.name(), true, policy.permissions(entry.id()),
+                    online.contains(entry.id())));
         }
         int total = trusted.size();
-        for (var entry : ordered) {
-            // An unfiltered page already has an exact count. Stop as soon as its six rows are filled.
-            if (filter.isEmpty() && rows.size() == PlayerSearchResult.PAGE_SIZE) {
+        List<Entry> others = switch (request.filter()) {
+            case TRUSTED -> List.of();
+            case ONLINE -> known(online);
+            case ALL -> ordered;
+        };
+        for (var entry : others) {
+            // An unfiltered page of everyone already has an exact count. Stop as soon as its rows are filled.
+            if (others == ordered && filter.isEmpty() && rows.size() == PlayerSearchResult.PAGE_SIZE) {
                 total = ordered.size() + missing - (names.containsKey(policy.owner()) ? 1 : 0);
                 break;
             }
             if (entry.id().equals(policy.owner()) || policy.trusted().containsKey(entry.id())
                     || !entry.matches(filter)) continue;
             if (total >= first && rows.size() < PlayerSearchResult.PAGE_SIZE) {
-                rows.add(new PolicySnapshot.PlayerEntry(entry.id(), entry.name(), false, 0));
+                rows.add(new PolicySnapshot.PlayerEntry(entry.id(), entry.name(), false, 0, online.contains(entry.id())));
             }
             total++;
         }
-        return new PlayerSearchResult(menuId, sequence, page, total, false, rows);
+        return new PlayerSearchResult(request.menuId(), request.sequence(), page, total, false, rows);
+    }
+
+    private List<Entry> known(Set<UUID> ids) {
+        var entries = new ArrayList<Entry>(ids.size());
+        for (var id : ids) {
+            var name = names.get(id);
+            if (name != null) entries.add(new Entry(id, name));
+        }
+        entries.sort(ORDER);
+        return entries;
     }
 }

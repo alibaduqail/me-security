@@ -87,6 +87,11 @@ public final class AlarmGameTests {
             helper.runAfterDelay(1, () -> {
                 helper.assertValueEqual(15, emitter.isProvidingStrongPower(), "the emitter's output");
                 helper.assertTrue(lit(level, lamp), "a lamp in front of the emitter lights");
+                var log = data.denials(id);
+                helper.assertValueEqual(1, log.size(), "logged attempts: the stranger's, not the trusted player's");
+                helper.assertTrue(log.getFirst().player().equals(stranger.getUUID())
+                        && log.getFirst().name().equals("EmitterStranger")
+                        && log.getFirst().permission() == Permission.EXTRACT, "the log names who tried what");
                 helper.assertFalse(SecurityAccess.allow(grid, stranger, Permission.EXTRACT, false), "the stranger tries again");
                 helper.runAfterDelay(SecurityAlarm.PULSE_TICKS, () -> {
                     helper.assertFalse(SecurityAlarm.pulsing(emitter),

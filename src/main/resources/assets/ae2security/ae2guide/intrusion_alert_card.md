@@ -42,8 +42,8 @@ dimension: you hear about it wherever you are. The terminal needs no power for t
 
 Only the network's owner and trusted players get alerts. A trusted player who only lacks
 one permission is never reported. You are told about each intruder at most once a minute,
-and alerts are not saved: if you are offline or not carrying the terminal, you miss them.
-Every report is also written to the server log.
+and alerts are not saved. If you own the network, the [Security Terminal](security_terminal.md)
+keeps the last 20 attempts for you to read later. Every report is also written to the server log.
 
 Take the card out to stop the alerts. For a redstone signal instead, use a
 [Security Emitter](security_emitter.md).

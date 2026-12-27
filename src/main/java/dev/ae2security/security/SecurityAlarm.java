@@ -27,7 +27,8 @@ import org.slf4j.Logger;
  * The intrusion alarm. When a player is denied on a protected network, every Security Emitter on it
  * that watches for that kind of player emits a short redstone pulse, as long as an observer's. When the
  * player has no standing there (neither owner nor trusted), everyone with standing who carries an
- * Intrusion Alert Card for the network is told; see {@link IntrusionAlerts}.
+ * Intrusion Alert Card for the network is told; see {@link IntrusionAlerts}. The attempt is also kept in the
+ * terminal's log for its owner to read.
  *
  * <p>It reacts to denials and decides nothing: no access check reads anything kept here.
  */
@@ -110,9 +111,11 @@ public final class SecurityAlarm {
                 if (emitter.trigger().reactsTo(stranger)) pulse(emitter, tick);
             }
         }
-        if (!stranger || !due(terminalId, actor.getUUID(), tick)) return;
-
+        if (!stranger) return;
         var name = actor.getGameProfile().getName();
+        data.recordDenial(terminalId, actor.getUUID(), name, permission, System.currentTimeMillis());
+        if (!due(terminalId, actor.getUUID(), tick)) return;
+
         var where = data.location(terminalId);
         LOGGER.info("ME Security alarm: {} ({}) was denied {} on the network of Security Terminal {} at {}",
                 name, actor.getUUID(), permission.name().toLowerCase(Locale.ROOT), terminalId,

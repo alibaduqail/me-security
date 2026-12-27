@@ -9,6 +9,7 @@ import java.util.function.Supplier;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import com.mojang.logging.LogUtils;
+import dev.ae2security.network.PlayerSearchRequest;
 import dev.ae2security.network.PlayerSearchResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -68,6 +69,24 @@ public final class SecuritySavedData extends SavedData {
     private final Map<UUID, String> playersView = Collections.unmodifiableMap(players);
     private record CraftedOutput(UUID terminal, UUID player, AEKey key) {}
     private final Map<CraftedOutput, Long> craftedOutputs = new HashMap<>();
+    /**
+     * What one stranger was denied on a terminal's network. Attempts of the same kind close together are one entry.
+     * The name is kept because a machine's fake player is never in the directory.
+     */
+    public record Denial(UUID player, String name, Permission permission, int count, long lastMillis) {
+        public Denial {
+            // The packet to the owner's screen carries at most 64 characters; a fake player may have any name.
+            if (name.length() > 64) name = name.substring(0, 64);
+        }
+    }
+    /** Entries kept per terminal; the oldest go first. */
+    public static final int MAX_DENIALS = 20;
+    /** Attempts this soon after the last are part of the same action: one click can fail several checks. */
+    private static final long DENIAL_REPEAT_MILLIS = 1_000;
+    /** Attempts within this time of the last are counted in the same entry. */
+    private static final long DENIAL_MERGE_MILLIS = 10 * 60_000;
+    /** Newest first. The lists are immutable and replaced on every change. */
+    private final Map<UUID, List<Denial>> denials = new HashMap<>();
     private PlayerDirectorySearch directory = new PlayerDirectorySearch(players);
     private long directoryRevision;
     private long footprintRevision;
@@ -122,8 +141,36 @@ public final class SecuritySavedData extends SavedData {
         setDirty();
     }
 
-    public PlayerSearchResult searchPlayers(int menuId, int sequence, SecurityPolicy policy, String query, int page) {
-        return directory.search(menuId, sequence, policy, query, page);
+    public PlayerSearchResult searchPlayers(PlayerSearchRequest request, SecurityPolicy policy, Set<UUID> online) {
+        return directory.search(request, policy, online);
+    }
+
+    /** Someone joined or left, so open screens have to ask for the list again. Nothing saved has changed. */
+    public void presenceChanged() { directoryRevision++; }
+
+    /** The strangers recently denied on a terminal's network, newest first. The same list until something changes. */
+    public List<Denial> denials(UUID terminal) { return denials.getOrDefault(terminal, List.of()); }
+
+    public void recordDenial(UUID terminal, UUID player, String name, Permission permission, long now) {
+        if (!policies.containsKey(terminal)) return;
+        var entries = new ArrayList<>(denials(terminal));
+        int count = 1;
+        for (var iterator = entries.iterator(); iterator.hasNext();) {
+            var entry = iterator.next();
+            if (!entry.player().equals(player) || entry.permission() != permission) continue;
+            // A negative gap means the system clock was set back; count on from there.
+            long gap = now - entry.lastMillis();
+            if (gap >= 0 && gap < DENIAL_REPEAT_MILLIS) return;
+            if (gap < DENIAL_MERGE_MILLIS) {
+                count = entry.count() == Integer.MAX_VALUE ? entry.count() : entry.count() + 1;
+                iterator.remove();
+            }
+            break;
+        }
+        entries.addFirst(new Denial(player, name, permission, count, now));
+        if (entries.size() > MAX_DENIALS) entries.removeLast();
+        denials.put(terminal, List.copyOf(entries));
+        setDirty();
     }
 
     public void rememberPlayer(UUID id, String name) {
@@ -196,6 +243,7 @@ public final class SecuritySavedData extends SavedData {
         policies.remove(terminal);
         if (footprints.remove(terminal) != null) footprintRevision++;
         locations.remove(terminal);
+        denials.remove(terminal);
         retired.add(terminal);
         craftedOutputs.keySet().removeIf(claim -> claim.terminal().equals(terminal));
         setDirty();
@@ -299,6 +347,8 @@ public final class SecuritySavedData extends SavedData {
                     if (location == null) LOGGER.warn("Ignoring an unreadable location for terminal {} in {}", id, FILE);
                     else data.locations.put(id, location);
                 }
+                var log = readDenials(row);
+                if (!log.isEmpty()) data.denials.put(id, log);
             }
             for (var element : strictList(tag, "retired", Tag.TAG_INT_ARRAY)) data.retired.add(NbtUtils.loadUUID(element));
         } catch (RuntimeException e) {
@@ -331,6 +381,23 @@ public final class SecuritySavedData extends SavedData {
         return data;
     }
 
+    /** The log decides nothing, so an entry that cannot be read is dropped. */
+    private static List<Denial> readDenials(CompoundTag row) {
+        var entries = new ArrayList<Denial>();
+        for (var element : row.getList("denials", Tag.TAG_COMPOUND)) {
+            var entry = (CompoundTag) element;
+            var permission = Permission.byName(entry.getString("permission"));
+            if (entries.size() == MAX_DENIALS || permission == null || !entry.hasUUID("player")
+                    || entry.getInt("count") < 1) {
+                LOGGER.warn("Skipping an unreadable denied attempt in {}: {}", FILE, entry);
+                continue;
+            }
+            entries.add(new Denial(entry.getUUID("player"), entry.getString("name"), permission, entry.getInt("count"),
+                    entry.getLong("last")));
+        }
+        return List.copyOf(entries);
+    }
+
     /** Unlike getList, a present key of the wrong shape is an error instead of an empty list. */
     private static ListTag strictList(CompoundTag tag, String key, int elementType) {
         if (!tag.contains(key)) return new ListTag();
@@ -359,6 +426,17 @@ public final class SecuritySavedData extends SavedData {
             row.put("chunks", chunks);
             var location = locations.get(id);
             if (location != null) row.put("location", location.write());
+            var log = new ListTag();
+            for (var denial : denials(id)) {
+                var entry = new CompoundTag();
+                entry.putUUID("player", denial.player());
+                entry.putString("name", denial.name());
+                entry.putString("permission", denial.permission().name());
+                entry.putInt("count", denial.count());
+                entry.putLong("last", denial.lastMillis());
+                log.add(entry);
+            }
+            if (!log.isEmpty()) row.put("denials", log);
             entries.add(row);
         });
         tag.put("policies", entries);

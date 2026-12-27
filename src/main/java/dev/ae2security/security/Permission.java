@@ -2,7 +2,7 @@ package dev.ae2security.security;
 
 import java.util.List;
 
-/** Stable persisted bits. Never reorder or reuse these values. */
+/** Stable persisted bits and names. Never rename, reorder or reuse these values. */
 public enum Permission {
     VIEW(1), INSERT(2), EXTRACT(4), CRAFT(8), BUILD(16), COLLECT(32);
 
@@ -18,6 +18,14 @@ public enum Permission {
 
     public static int normalize(int mask) {
         return (mask & ALL) | VIEW.bit;
+    }
+
+    /** Null for a name this version does not know. */
+    static Permission byName(String name) {
+        for (var permission : values()) {
+            if (permission.name().equals(name)) return permission;
+        }
+        return null;
     }
 
     public boolean in(int mask) { return (mask & bit) != 0; }
