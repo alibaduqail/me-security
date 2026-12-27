@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.3 - 2026-12-27
+
+### Fixed
+
+- The game no longer stops at startup when AE2 Wireless Terminals 19.6.x is installed. ME Security now accepts AE2 Wireless Terminals 19.5.1 through 19.6.x instead of 19.5.1 only ([#34](https://github.com/alibaduqail/me-security/issues/34)).
+- Large crafting CPUs no longer slow the server down. While a player had a crafting CPU screen open, and when something exploded next to a CPU, the permission check went through the whole CPU again for each of its blocks. It now goes through it once.
+
+### Compatibility
+
+- No save format or network protocol changes from 1.3.2, so 1.3.2 and 1.3.3 clients and servers can connect to each other. The crafting CPU fix only needs the server to update.
+- Minecraft 1.21.1, NeoForge 21.1.250 or newer 21.1.x, AE2 19.2.20 and GuideME 21.1.1 or newer. AE2 Wireless Terminals 19.5.1 through 19.6.x is optional.
+
 ## 1.3.2 - 2026-12-12
 
 ### Fixed

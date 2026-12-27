@@ -43,6 +43,6 @@ side="BOTH"
 [[dependencies.ae2security]]
 modId="ae2wtlib"
 type="optional"
-versionRange="[19.5.1]"
+versionRange="[19.5.1,19.7)"
 ordering="AFTER"
 side="BOTH"
