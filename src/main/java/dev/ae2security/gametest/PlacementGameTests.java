@@ -314,9 +314,9 @@ public final class PlacementGameTests {
         var outsider = player(level, "ExposeGuest", center);
         var terminal = terminal(level, center, owner);
         var beside = center.east();
-        var blocker = PartHelper.setPart(level, beside, Direction.WEST, outsider, AEParts.TERMINAL.get());
+        // The owner built what stays here, so joining this grid is not a claim of someone else's network.
+        var blocker = PartHelper.setPart(level, beside, Direction.WEST, owner, AEParts.TERMINAL.get());
         PartHelper.setPart(level, beside, Direction.EAST, outsider, AEParts.TERMINAL.get());
-        // The owner owns a node here, so joining this grid is not a claim of someone else's network.
         cable(level, beside, owner);
         // A second pair with no Security Terminal anywhere: the freed face meets a public cable.
         var publicCable = center.above(2);

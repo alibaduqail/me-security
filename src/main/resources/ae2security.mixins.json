@@ -26,6 +26,7 @@
     "WrenchHookMixin",
     "CraftingUnitBlockMixin",
     "PatternProviderBlockMixin",
+    "ChargerBlockMixin",
     "ColorableBlockEntityMixin",
     "P2PTunnelPartMixin",
     "MonitorPartMixin",

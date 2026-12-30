@@ -2,6 +2,11 @@
 
 ## 1.4.0 - 2026-12-29
 
+### Security
+
+- **Adding a cable no longer lets a stranger claim a base that has no Security Terminal yet.** One cable used to be enough to place a terminal there and lock the builder out. Now only the player who placed more of the network's devices than anyone else can secure it, or join it to a protected network. Cables do not count unless the network has nothing else.
+- **Chargers on a protected network are protected.** Anyone could put an item in or take one out by clicking. That now needs Insert or Extract, and a stranger's attempt raises the alarm.
+
 ### Added
 
 - **Denied attempts log.** The Security Terminal keeps the last 20 times a stranger was denied on its network: who tried what, how often and how long ago. The latest one shows at the bottom of the screen. Click it, or the new button on the left, for the rest, and click an attempt to select that player.
@@ -10,6 +15,8 @@
 
 ### Changed
 
+- If you share a base, whoever placed the most devices has to place the Security Terminal. They can transfer ownership afterward. Networks that already have a terminal are not affected.
+- `/mesecurity bypass` now also lets an operator secure a network someone else built.
 - You can turn on a permission for a player who is not trusted yet. That trusts them with it, in one click.
 - **Remove trust** asks for a second click, because trusting the player again does not bring their permissions back.
 - The search field no longer takes focus when the screen opens, so the inventory key closes the screen again. If you turned on AE2's option to focus the search field, it still does.

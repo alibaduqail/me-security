@@ -128,19 +128,28 @@ public final class SecurityHardware {
     }
 
     static boolean allowBuild(Networks networks, Player player) {
+        return allow(networks, player, Permission.BUILD);
+    }
+
+    private static boolean allow(Networks networks, Player player, Permission permission) {
         if (player.level().isClientSide()) return true;
         if (networks.unresolved) {
             SecurityAccess.notice(player, AccessDecision.UNRESOLVED);
             return false;
         }
         for (var grid : networks.grids) {
-            if (!SecurityAccess.allow(grid, player, Permission.BUILD, false)) return false;
+            if (!SecurityAccess.allow(grid, player, permission, false)) return false;
         }
         return true;
     }
 
     public static boolean allowBuild(BlockEntity host, Player player) {
         return allowBuild(networks(host), player);
+    }
+
+    /** Moving an item by hand into or out of a machine without a screen takes Insert or Extract, as in a terminal. */
+    public static boolean allowItemMove(BlockEntity host, Player player, Permission permission) {
+        return allow(networks(host), player, permission);
     }
 
     public static boolean allowBuild(IPart part, Player player) {

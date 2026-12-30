@@ -26,14 +26,14 @@ The AE2 version is deliberately exact, and AE2 Wireless Terminals is limited to 
 
 Attach the terminal to an ME cable or a compatible device face, just like an ordinary AE2 terminal. It shares the cable-bus block with cables and other parts and uses one channel. The player who places a fresh terminal becomes its owner. Terminals must be placed by a player, not a machine such as a deployer. Right-click the terminal to open its management screen, search players previously seen by the server, and grant or remove trust. Trust always includes permission to open and view the network; a newly trusted player starts without any additional permissions, unless the owner trusts them by turning on a permission.
 
-Only a player who helped build a network can secure it: placing a terminal on an existing network requires owning at least one of its nodes, while networks where no node has a recorded owner (machine-placed hardware, very old worlds) stay open to anyone. The same rule stops you from joining your protected network to someone else's unprotected network with a cable. Extending your own network is unaffected.
+Only the player who built most of a network can secure it: placing a terminal on an existing network requires having placed more of its devices than any other player. Cables, quartz fiber and toggle buses do not count unless the network has nothing else, and a tie secures nothing until one player adds a device. Networks where no device or cable has a recorded owner (machine-placed hardware, very old worlds) stay open to anyone. The same rule stops you from joining your protected network to someone else's unprotected network with a cable; what the protected network's owner built counts for a trusted builder there. Extending your own network is unaffected. An operator with `/mesecurity bypass` on is exempt. Until a network is secured, anyone can still use it, break it or build on it, so place the terminal early.
 
 Only the owner can edit permissions or manage patterns. Transferring ownership, from the arrow tab in the screen's left toolbar, opens a confirmation window that requires the selected player's name. Trusted entries remain after transfer, while the previous owner loses access unless the new owner trusts them later.
 
 | Permission | Effect |
 |---|---|
-| Insert | Deposit items and fluids through terminals, container interactions, and supported wireless shortcuts. |
-| Extract | Withdraw items and fluids, including network ingredients used by manual terminal crafting. |
+| Insert | Deposit items and fluids through terminals, container interactions, and supported wireless shortcuts, and put items in Chargers. |
+| Extract | Withdraw items and fluids, including network ingredients used by manual terminal crafting, and take items out of Chargers. |
 | Craft | Calculate, submit, pause, and cancel autocrafting jobs. Does not allow withdrawing the results. |
 | Collect | Withdraw your own completed final products, up to the requested quantity, without Extract. With reversible patterns (blocks and ingots, for example) this can turn network stock into withdrawable items, so grant it deliberately. |
 | Build | Place, remove, recolor, and configure AE2 network hardware, including add-on devices and physical storage cells. |
@@ -79,7 +79,7 @@ The same terminal protects ordinary AE2 drives, controllers, crafting CPUs, quan
 
 Menu access is classified with three menu-type tags: `ae2security:owner_menus` (owner only), `ae2security:hardware_menus` (Build), and `ae2security:storage_menus` (View; storage transactions are still checked separately). Owner beats hardware, which beats storage. AE2's crafting amount and confirmation screens need Craft, and its crafting CPU and status screens need View. Any other AE2-based menu, such as an add-on machine screen, needs Build. Pack makers can extend or override the classification with a datapack at `data/ae2security/tags/menu/owner_menus.json`, `hardware_menus.json`, or `storage_menus.json`.
 
-Build also covers P2P attunement, facade installation, monitor settings, and physical view cells in shared terminals. Conversion-monitor deposits and withdrawals use Insert and Extract permissions independently of Build.
+Build also covers P2P attunement, facade installation, monitor settings, and physical view cells in shared terminals. Conversion-monitor deposits and withdrawals, and putting an item into a Charger or taking it out by hand, use Insert and Extract permissions independently of Build.
 
 Protected hardware survives explosions. Storage cells in drives, ME Chests, ME IO Ports, and Spatial IO Ports must be inserted and removed manually by a player with Build permission. Cell-slot hoppers and buses are disabled on protected networks; ordinary item/fluid automation and internal IO Port processing continue. Cached handlers cannot retain access after protection is installed. Unprotected networks retain AE2's normal behavior.
 

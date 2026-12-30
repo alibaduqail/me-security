@@ -30,8 +30,10 @@ matches the color of its cable. Without a central cable, parts sharing a block m
 belong to separate networks. Connect the Security Terminal to the network you want
 to protect.
 
-On an existing network, you must own at least one connected device or part to secure it.
-If no device has a recorded owner, anyone can secure the network.
+On an existing network, you must have placed more of its devices than any other player.
+Cables do not count unless the network has nothing else. If nothing on it has a recorded
+owner, anyone can secure the network. Before it is secured, anyone can use and break it, so
+place the terminal early.
 
 Right-click its face to manage access. Only its owner can open this screen.
 
@@ -55,8 +57,8 @@ subsequent actions use the new permissions immediately.
 
 | Permission | What it allows |
 | --- | --- |
-| Insert | Deposit items and fluids, including shift-clicking and fluid containers. |
-| Extract | Withdraw items and fluids, and take network ingredients for manual crafting. |
+| Insert | Deposit items and fluids, including shift-clicking and fluid containers, and put items in [Chargers](ae2:items-blocks-machines/charger.md). |
+| Extract | Withdraw items and fluids, take network ingredients for manual crafting, and take items out of Chargers. |
 | Craft | Request autocrafting and pause or cancel jobs. Does not allow withdrawing the results. |
 | Collect | Withdraw your own completed final products up to the requested quantity, without Extract. With reversible patterns this can turn network stock into withdrawable items. |
 | Build | Place, remove, recolor, and configure AE2 network hardware, including add-on devices and physical storage cells. |

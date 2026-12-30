@@ -6,7 +6,7 @@
   "message.ae2security.denied": "Access denied. Trust required.",
   "message.ae2security.build_denied": "Build required to add or recolor parts.",
   "message.ae2security.terminal_break_owner": "Only the owner can remove this terminal.",
-  "message.ae2security.claim_denied": "You must have helped build this network.",
+  "message.ae2security.claim_denied": "You must have built more of this network than anyone else.",
   "message.ae2security.fake_player_terminal": "Security Terminals must be placed by a player.",
   "message.ae2security.one_terminal": "Only one Security Terminal per network.",
   "message.ae2security.conflict": "Conflict. Remove the extra Security Terminal.",

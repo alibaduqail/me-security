@@ -635,4 +635,68 @@ public final class HardwareGameTests {
             helper.succeed();
         });
     }
+
+    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    public static void chargerNeedsInsertAndExtract(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var center = helper.absolutePos(CENTER);
+        var owner = player(level, "ChargerOwner", center);
+        var stranger = player(level, "ChargerStranger", center);
+        var trusted = player(level, "ChargerTrusted", center);
+        var terminal = terminal(level, center, owner);
+        var pos = center.east();
+        level.setBlockAndUpdate(pos, AEBlocks.CHARGER.block().defaultBlockState());
+        helper.runAfterDelay(20, () -> {
+            var data = SecuritySavedData.get(level.getServer());
+            var id = terminal.terminalId();
+            var slot = ((AEBaseInvBlockEntity) level.getBlockEntity(pos)).getInternalInventory();
+
+            helper.assertValueEqual(2, clickCharger(level, stranger, pos, 2), "crystals the stranger still holds");
+            helper.assertTrue(slot.getStackInSlot(0).isEmpty(), "a stranger puts nothing in the charger");
+            helper.assertValueEqual(1, clickCharger(level, owner, pos, 2), "crystals the owner still holds");
+            helper.assertFalse(slot.getStackInSlot(0).isEmpty(), "the owner uses the charger as usual");
+            clickCharger(level, stranger, pos, 0);
+            clickCharger(level, stranger, pos, 1);
+            helper.assertFalse(slot.getStackInSlot(0).isEmpty(), "a stranger takes nothing out, empty-handed or not");
+            helper.assertTrue(data.denials(id).stream().map(SecuritySavedData.Denial::permission).toList()
+                    .equals(List.of(Permission.EXTRACT, Permission.INSERT)), "both attempts are logged for what they were");
+
+            data.update(id, data.policy(id).trust(owner.getUUID(), trusted.getUUID(), Permission.INSERT.bit()));
+            clickCharger(level, trusted, pos, 0);
+            helper.assertFalse(slot.getStackInSlot(0).isEmpty(), "Insert does not take the item out");
+            data.update(id, data.policy(id).trust(owner.getUUID(), trusted.getUUID(), Permission.EXTRACT.bit()));
+            clickCharger(level, trusted, pos, 0);
+            helper.assertTrue(slot.getStackInSlot(0).isEmpty(), "Extract takes the item out");
+            helper.assertValueEqual(2, clickCharger(level, trusted, pos, 2), "Extract does not put an item in");
+            data.update(id, data.policy(id).trust(owner.getUUID(), trusted.getUUID(), Permission.INSERT.bit()));
+            helper.assertValueEqual(1, clickCharger(level, trusted, pos, 2), "Insert puts an item in");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    public static void aChargerOnAnUnprotectedNetworkWorksForEveryone(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var center = helper.absolutePos(CENTER);
+        var anyone = player(level, "ChargerAnyone", center);
+        level.setBlockAndUpdate(center, AEBlocks.CHARGER.block().defaultBlockState());
+        helper.runAfterDelay(20, () -> {
+            var slot = ((AEBaseInvBlockEntity) level.getBlockEntity(center)).getInternalInventory();
+            helper.assertValueEqual(1, clickCharger(level, anyone, center, 2), "crystals left in hand");
+            clickCharger(level, anyone, center, 0);
+            helper.assertTrue(slot.getStackInSlot(0).isEmpty(), "the crystal comes back out");
+            helper.succeed();
+        });
+    }
+
+    /** Right-clicks a charger with this many certus quartz crystals in hand, and returns how many are left there. */
+    private static int clickCharger(ServerLevel level, ServerPlayer player, BlockPos pos, int crystals) {
+        var stack = crystals == 0 ? ItemStack.EMPTY : AEItems.CERTUS_QUARTZ_CRYSTAL.stack(crystals);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        player.gameMode.useItemOn(player, level, stack, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos).add(0, .49, 0), Direction.UP, pos, false));
+        int left = player.getMainHandItem().getCount();
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        return left;
+    }
 }
