@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import dev.ae2security.security.Permission;
+import dev.ae2security.security.SecuritySavedData;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
@@ -20,7 +21,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 class PayloadCodecTest {
     private static final int MAX_TEXT = 64;
-    private static final String PROTOCOL_VERSION = "6";
+    private static final String PROTOCOL_VERSION = "7";
 
     private static <T> T roundTrip(T value, StreamCodec<RegistryFriendlyByteBuf, T> codec) {
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY,
@@ -40,16 +41,19 @@ class PayloadCodecTest {
         assertEquals(new EditPolicy(4, 31, 900L, target, EditPolicy.Action.TRANSFER, 0, "Player"),
                 roundTrip(new EditPolicy(4, 31, 900L, target, EditPolicy.Action.TRANSFER, 0, "Player"),
                         EditPolicy.CODEC));
-        var policy = new PolicySnapshot(4, owner, "Owner", 900L, "protected", 12345L);
+        var policy = new PolicySnapshot(4, owner, "Owner", 900L, "protected", 12345L, true);
         assertEquals(policy, roundTrip(policy, PolicySnapshot.CODEC));
         var editResult = new PolicyEditResult(4, 31, PolicyEditResult.Result.REFRESH);
         assertEquals(editResult, roundTrip(editResult, PolicyEditResult.CODEC));
-        var search = new PlayerSearchRequest(4, 72, target.toString(), 1400);
+        var search = new PlayerSearchRequest(4, 72, target.toString(), 1400, PlayerFilter.ONLINE);
         assertEquals(search, roundTrip(search, PlayerSearchRequest.CODEC));
         var page = new PlayerSearchResult(4, 72, 1400, 9001, false,
-                List.of(new PolicySnapshot.PlayerEntry(target, "Guest", true, Permission.ALL)));
+                List.of(new PolicySnapshot.PlayerEntry(target, "Guest", true, Permission.ALL, true)));
         assertEquals(page, roundTrip(page, PlayerSearchResult.CODEC));
-
+        var log = new DenialLog(4, List.of(
+                new DenialLog.Entry(target, "n".repeat(MAX_TEXT), Permission.EXTRACT, 300, 86_400_000L),
+                new DenialLog.Entry(owner, "Guest", Permission.BUILD, 1, 0L)));
+        assertEquals(log, roundTrip(log, DenialLog.CODEC));
     }
 
     @Test
@@ -81,6 +85,18 @@ class PayloadCodecTest {
         }
     }
 
+    @Test
+    void rejectsOversizedDenialLogBeforeReadingEntries() {
+        var buffer = newBuffer();
+        try {
+            buffer.writeVarInt(4);
+            buffer.writeVarInt(SecuritySavedData.MAX_DENIALS + 1);
+            assertThrows(IllegalArgumentException.class, () -> DenialLog.CODEC.decode(buffer));
+        } finally {
+            buffer.release();
+        }
+    }
+
     private static RegistryFriendlyByteBuf newBuffer() {
         return new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY, ConnectionType.NEOFORGE);
     }
@@ -103,6 +119,7 @@ class PayloadCodecTest {
         buffer.writeVarInt(72);
         buffer.writeUtf(query);
         buffer.writeVarInt(0);
+        buffer.writeEnum(PlayerFilter.ALL);
     }
 
     @Test
@@ -128,7 +145,7 @@ class PayloadCodecTest {
         var buffer = newBuffer();
         try {
             writeSearch(buffer, "q".repeat(MAX_TEXT));
-            assertEquals(new PlayerSearchRequest(4, 72, "q".repeat(MAX_TEXT), 0),
+            assertEquals(new PlayerSearchRequest(4, 72, "q".repeat(MAX_TEXT), 0, PlayerFilter.ALL),
                     PlayerSearchRequest.CODEC.decode(buffer));
             writeSearch(buffer, "q".repeat(MAX_TEXT + 1));
             assertThrows(DecoderException.class, () -> PlayerSearchRequest.CODEC.decode(buffer));
@@ -136,7 +153,7 @@ class PayloadCodecTest {
             assertThrows(DecoderException.class, () -> PlayerSearchRequest.CODEC.decode(buffer));
             buffer.clear();
             assertThrows(EncoderException.class, () -> PlayerSearchRequest.CODEC.encode(buffer,
-                    new PlayerSearchRequest(4, 72, "q".repeat(MAX_TEXT + 1), 0)));
+                    new PlayerSearchRequest(4, 72, "q".repeat(MAX_TEXT + 1), 0, PlayerFilter.ALL)));
         } finally {
             buffer.release();
         }

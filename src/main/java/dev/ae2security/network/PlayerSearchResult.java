@@ -24,6 +24,7 @@ public record PlayerSearchResult(int menuId, int sequence, int page, int total, 
                     buffer.writeUtf(entry.name(), 64);
                     buffer.writeBoolean(entry.trusted());
                     buffer.writeByte(entry.permissions());
+                    buffer.writeBoolean(entry.online());
                 }
             }, buffer -> {
                 int menuId = buffer.readVarInt();
@@ -36,7 +37,8 @@ public record PlayerSearchResult(int menuId, int sequence, int page, int total, 
                     throw new IllegalArgumentException("Invalid player search result");
                 var entries = new ArrayList<PolicySnapshot.PlayerEntry>(count);
                 for (int i = 0; i < count; i++) entries.add(new PolicySnapshot.PlayerEntry(
-                        buffer.readUUID(), buffer.readUtf(64), buffer.readBoolean(), buffer.readUnsignedByte()));
+                        buffer.readUUID(), buffer.readUtf(64), buffer.readBoolean(), buffer.readUnsignedByte(),
+                        buffer.readBoolean()));
                 return new PlayerSearchResult(menuId, sequence, page, total, busy, entries);
             });
     public PlayerSearchResult { players = List.copyOf(players); }

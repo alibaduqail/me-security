@@ -5,22 +5,29 @@ import appeng.client.gui.style.Blitter;
 import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.style.WidgetStyle;
-import dev.ae2security.security.Permission;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FastColor;
 
 /** Drawing helpers that build the Security screen from AE2's own textures, icons and palette. */
 final class SecurityGui {
-    /** Width of one access LED, including its 1px gap. */
-    static final int LED_PITCH = 7;
-
     private SecurityGui() {
     }
 
     static int color(ScreenStyle style, PaletteColor color) {
         return style.getColor(color).toARGB();
+    }
+
+    /**
+     * For lines that matter less than the ones beside them. AE2's muted color is barely readable on its own frame,
+     * so this is halfway between it and the text color, which also suits resource packs that change both.
+     */
+    static int secondaryColor(ScreenStyle style) {
+        return FastColor.ARGB32.lerp(0.5f, color(style, PaletteColor.DEFAULT_TEXT_COLOR),
+                color(style, PaletteColor.MUTED_TEXT_COLOR));
     }
 
     /** A widget box from the style, relative to the top-left corner of a frame of the given size. */
@@ -75,19 +82,13 @@ final class SecurityGui {
         icon.getBlitter().colorRgb(argb & 0xFFFFFF).dest(x, y).blit(graphics);
     }
 
-    /**
-     * One LED per editable permission, in {@link Permission#editable()} order: lit in AE2's
-     * selection blue when granted, dark when not. Dark-for-off reads the same on a plain and
-     * on a selected (blue) row.
-     */
-    static void accessLeds(GuiGraphics graphics, ScreenStyle style, int x, int y, int mask) {
-        int frame = color(style, PaletteColor.DEFAULT_TEXT_COLOR);
-        int lit = color(style, PaletteColor.SELECTION_COLOR);
-        var permissions = Permission.editable();
-        for (int i = 0; i < permissions.size(); i++) {
-            int left = x + i * LED_PITCH;
-            graphics.fill(left, y, left + LED_PITCH - 1, y + 5, frame);
-            if (permissions.get(i).in(mask)) graphics.fill(left + 1, y + 1, left + LED_PITCH - 2, y + 4, lit);
+    /** The body of a list row or tab, outlined while hovered so that never reads as a selection. */
+    static void row(GuiGraphics graphics, ScreenStyle style, AbstractWidget widget, boolean selected) {
+        nineSlice(graphics, style.getImage(selected ? "rowSelected" : "row"), 1, 1, 1, 2,
+                widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
+        if (!selected && widget.active && widget.isHoveredOrFocused()) {
+            graphics.renderOutline(widget.getX() + 1, widget.getY() + 1, widget.getWidth() - 2, widget.getHeight() - 3,
+                    color(style, PaletteColor.SELECTION_COLOR));
         }
     }
 

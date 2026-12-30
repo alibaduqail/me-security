@@ -9,8 +9,11 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
+import dev.ae2security.network.PlayerFilter;
+import dev.ae2security.network.PlayerSearchRequest;
 import dev.ae2security.network.PlayerSearchResult;
 import dev.ae2security.network.PolicySnapshot;
 import net.minecraft.core.RegistryAccess;
@@ -18,6 +21,46 @@ import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 
 class PlayerDirectorySearchTest {
+    private static PlayerSearchResult search(PlayerDirectorySearch index, int menu, int sequence, SecurityPolicy policy,
+            String query, int page) {
+        return index.search(new PlayerSearchRequest(menu, sequence, query, page, PlayerFilter.ALL), policy, Set.of());
+    }
+
+    private static PlayerSearchResult search(SecuritySavedData data, int menu, int sequence, SecurityPolicy policy,
+            String query, int page) {
+        return data.searchPlayers(new PlayerSearchRequest(menu, sequence, query, page, PlayerFilter.ALL), policy, Set.of());
+    }
+
+    @Test
+    void filtersKeepTrustedFirstAndMarkWhoIsOnline() {
+        var owner = new UUID(9, 9);
+        var friend = new UUID(1, 1);
+        var away = new UUID(1, 2);
+        var guest = new UUID(1, 3);
+        var stranger = new UUID(1, 4);
+        var index = new PlayerDirectorySearch(Map.of(owner, "Owner", friend, "Zed", away, "Away", guest, "Amy",
+                stranger, "Bob"));
+        var policy = SecurityPolicy.create(owner).trust(owner, friend, Permission.INSERT.bit()).trust(owner, away, 0);
+        var online = Set.of(owner, friend, guest);
+
+        var trusted = index.search(new PlayerSearchRequest(1, 1, "", 0, PlayerFilter.TRUSTED), policy, online);
+        assertEquals(List.of(away, friend), ids(trusted));
+        assertEquals(2, trusted.total());
+        assertFalse(trusted.players().get(0).online());
+        assertTrue(trusted.players().get(1).online());
+
+        var present = index.search(new PlayerSearchRequest(1, 2, "", 0, PlayerFilter.ONLINE), policy, online);
+        assertEquals(List.of(friend, guest), ids(present), "trusted first, never the owner, never anyone offline");
+        assertEquals(2, present.total());
+        assertTrue(present.players().stream().allMatch(PolicySnapshot.PlayerEntry::online));
+
+        var everyone = index.search(new PlayerSearchRequest(1, 3, "", 0, PlayerFilter.ALL), policy, online);
+        assertEquals(List.of(away, friend, guest, stranger), ids(everyone));
+        assertEquals(List.of(guest), ids(index.search(
+                new PlayerSearchRequest(1, 4, "am", 0, PlayerFilter.ONLINE), policy, online)));
+        assertEquals(0, index.search(new PlayerSearchRequest(1, 5, "am", 0, PlayerFilter.TRUSTED), policy, online).total());
+    }
+
     @Test
     void searchesBeyondTheOldSnapshotLimitByNameAndUuid() {
         var owner = UUID.randomUUID();
@@ -29,15 +72,15 @@ class PlayerDirectorySearchTest {
         players.put(target, "NeedleAtTheEnd");
 
         var index = new PlayerDirectorySearch(players);
-        var byName = index.search(1, 7, policy, "needle", 0);
+        var byName = search(index, 1, 7, policy, "needle", 0);
         assertEquals(1, byName.total());
         assertEquals(target, byName.players().getFirst().id());
-        var byUuid = index.search(1, 8, policy,
+        var byUuid = search(index, 1, 8, policy,
                 target.toString().substring(0, 12), 0);
         assertEquals(target, byUuid.players().getFirst().id());
-        assertEquals(6, index.search(1, 9, policy,
+        assertEquals(6, search(index, 1, 9, policy,
                 "player", 0).players().size());
-        assertEquals(9_000, index.search(1, 10, policy,
+        assertEquals(9_000, search(index, 1, 10, policy,
                 "player", 0).total());
     }
 
@@ -67,24 +110,24 @@ class PlayerDirectorySearchTest {
         var index = new PlayerDirectorySearch(names);
         var seen = new ArrayList<UUID>();
         for (int page = 0; page < 3; page++) {
-            var result = index.search(1, page, policy, "", page);
+            var result = search(index, 1, page, policy, "", page);
             assertEquals(16, result.total());
             assertEquals(page, result.page());
             assertEquals(result.players(),
-                    new PlayerDirectorySearch(reversed).search(1, page, policy, "", page).players());
+                    search(new PlayerDirectorySearch(reversed), 1, page, policy, "", page).players());
             assertEquals(result.players(),
-                    new PlayerDirectorySearch(hashed).search(1, page, policy, "", page).players());
+                    search(new PlayerDirectorySearch(hashed), 1, page, policy, "", page).players());
             result.players().forEach(entry -> seen.add(entry.id()));
         }
 
         assertEquals(expected, seen, "pages must partition the sorted directory without overlap or gaps");
         assertEquals(16, new HashSet<>(seen).size());
         assertFalse(seen.contains(owner));
-        var first = index.search(1, 1, policy, "", 0).players();
+        var first = search(index, 1, 1, policy, "", 0).players();
         assertTrue(first.get(0).trusted() && first.get(1).trusted());
         assertEquals(Permission.ALL, first.get(0).permissions());
         assertFalse(first.get(2).trusted());
-        assertTrue(index.search(1, 1, policy, "", 3).players().isEmpty());
+        assertTrue(search(index, 1, 1, policy, "", 3).players().isEmpty());
     }
 
     @Test
@@ -98,15 +141,15 @@ class PlayerDirectorySearchTest {
         data.rememberPlayer(owner, "Owner");
         data.rememberPlayer(friend, "Zoe");
         data.rememberPlayer(other, "Ben");
-        assertEquals(List.of(other, friend), ids(data.searchPlayers(1, 1, policy, "", 0)));
+        assertEquals(List.of(other, friend), ids(search(data, 1, 1, policy, "", 0)));
         data.rememberPlayer(friend, "Ada");
-        assertEquals(List.of(friend, other), ids(data.searchPlayers(1, 2, policy, "", 0)));
-        assertEquals(0, data.searchPlayers(1, 3, policy, "Zoe", 0).total());
+        assertEquals(List.of(friend, other), ids(search(data, 1, 2, policy, "", 0)));
+        assertEquals(0, search(data, 1, 3, policy, "Zoe", 0).total());
         policy = policy.trust(owner, unknown, 1).trust(owner, other, 1);
-        assertEquals(List.of(unknown, other, friend), ids(data.searchPlayers(1, 4, policy, "", 0)));
+        assertEquals(List.of(unknown, other, friend), ids(search(data, 1, 4, policy, "", 0)));
         data.rememberPlayer(unknown, "Will");
-        assertEquals(List.of(other, unknown, friend), ids(data.searchPlayers(1, 5, policy, "", 0)));
-        assertEquals(List.of(unknown), ids(data.searchPlayers(1, 6, policy, unknown.toString(), 0)));
+        assertEquals(List.of(other, unknown, friend), ids(search(data, 1, 5, policy, "", 0)));
+        assertEquals(List.of(unknown), ids(search(data, 1, 6, policy, unknown.toString(), 0)));
     }
 
     @Test
@@ -118,14 +161,14 @@ class PlayerDirectorySearchTest {
         for (int i = 0; i < 12; i++) data.rememberPlayer(new UUID(4, i), "Player" + i);
         var restored = SecuritySavedData.load(data.save(new CompoundTag(), RegistryAccess.EMPTY),
                 RegistryAccess.EMPTY);
-        var page = restored.searchPlayers(1, 1, policy, "", 0);
+        var page = search(restored, 1, 1, policy, "", 0);
         assertEquals(13, page.total());
         assertEquals(unknown, page.players().getFirst().id());
-        assertEquals(1, restored.searchPlayers(1, 2, policy, "", 2).players().size());
+        assertEquals(1, search(restored, 1, 2, policy, "", 2).players().size());
         restored.rememberPlayer(owner, "Owner");
         restored.rememberPlayer(unknown, "Known");
-        assertEquals(13, restored.searchPlayers(1, 3, policy, "", 0).total());
-        assertEquals("Known", restored.searchPlayers(1, 4, policy, "", 0).players().getFirst().name());
+        assertEquals(13, search(restored, 1, 3, policy, "", 0).total());
+        assertEquals("Known", search(restored, 1, 4, policy, "", 0).players().getFirst().name());
     }
 
     @Test
@@ -146,7 +189,7 @@ class PlayerDirectorySearchTest {
         var index = new PlayerDirectorySearch(players);
         long start = System.nanoTime();
         var page = assertTimeout(Duration.ofSeconds(5),
-                () -> index.search(1, 1, policy, "player", 0));
+                () -> search(index, 1, 1, policy, "player", 0));
         long milliseconds = (System.nanoTime() - start) / 1_000_000;
         System.out.println("DIRECTORY_STRESS: 50000_entries_page_ms=" + milliseconds);
 
@@ -156,12 +199,12 @@ class PlayerDirectorySearchTest {
         // Deep, final and out-of-range pages are bounded the same way.
         int deep = 4_000;
         assertEquals(sorted.subList(deep * size, (deep + 1) * size),
-                ids(index.search(1, 2, policy, "", deep)));
+                ids(search(index, 1, 2, policy, "", deep)));
         int last = (50_000 - 1) / size;
-        var tail = index.search(1, 3, policy, "", last);
+        var tail = search(index, 1, 3, policy, "", last);
         assertEquals(sorted.subList(last * size, 50_000), ids(tail));
         assertEquals(50_000 - last * size, tail.players().size());
-        var beyond = index.search(1, 4, policy, "", last + 1);
+        var beyond = search(index, 1, 4, policy, "", last + 1);
         assertTrue(beyond.players().isEmpty());
         assertEquals(50_000, beyond.total());
     }

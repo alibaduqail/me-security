@@ -31,7 +31,10 @@ public final class SecurityMenu extends AbstractContainerMenu {
     private long sentRevision = -1;
     private long sentDirectoryRevision = -1;
     private String sentStatus = "";
+    private List<SecuritySavedData.Denial> sentDenials = List.of();
     private PolicySnapshot snapshot;
+    private DenialLog denials;
+    private long denialsReceivedAt;
     private PlayerSearchResult searchResult;
     private PolicyEditResult editResult;
     private long lastSearchAt;
@@ -56,6 +59,14 @@ public final class SecurityMenu extends AbstractContainerMenu {
     }
     public PlayerSearchResult searchResult() { return searchResult; }
     public PolicyEditResult editResult() { return editResult; }
+    public List<DenialLog.Entry> denials() { return denials == null ? List.of() : denials.entries(); }
+    /** How long ago an entry's last attempt was, counting on from when the log arrived. */
+    public long age(DenialLog.Entry entry) { return entry.ageMillis() + (System.nanoTime() - denialsReceivedAt) / 1_000_000L; }
+    public void acceptDenials(DenialLog log) {
+        if (!player.level().isClientSide() || log.menuId() != containerId) return;
+        denials = log;
+        denialsReceivedAt = System.nanoTime();
+    }
     public void acceptSearchResult(PlayerSearchResult result) {
         if (player.level().isClientSide() && result.menuId() == containerId) searchResult = result;
     }
@@ -92,12 +103,22 @@ public final class SecurityMenu extends AbstractContainerMenu {
         var policy = data.policy(terminalId);
         var grid = SecurityAccess.grid(terminal());
         String status = grid == null ? "disconnected" : grid.getService(ISecurityGrid.class).terminalIds().size() > 1 ? "conflict" : "protected";
+        sendDenials(serverPlayer, data.denials(terminalId));
         if (policy.revision() == sentRevision && data.directoryRevision() == sentDirectoryRevision && status.equals(sentStatus)) return;
         PacketDistributor.sendToPlayer(serverPlayer, new PolicySnapshot(containerId, policy.owner(), data.name(policy.owner()),
-                policy.revision(), status, data.directoryRevision()));
+                policy.revision(), status, data.directoryRevision(), !policy.trusted().isEmpty()));
         sentRevision = policy.revision();
         sentDirectoryRevision = data.directoryRevision();
         sentStatus = status;
+    }
+
+    private void sendDenials(ServerPlayer player, List<SecuritySavedData.Denial> current) {
+        if (current == sentDenials) return;
+        long now = System.currentTimeMillis();
+        PacketDistributor.sendToPlayer(player, new DenialLog(containerId, current.stream()
+                .map(denial -> new DenialLog.Entry(denial.player(), denial.name(), denial.permission(), denial.count(),
+                        Math.max(0, now - denial.lastMillis()))).toList()));
+        sentDenials = current;
     }
 
     public void search(Player actor, PlayerSearchRequest request) {
@@ -114,8 +135,9 @@ public final class SecurityMenu extends AbstractContainerMenu {
         var data = SecuritySavedData.get(serverPlayer.server);
         var policy = data.policy(terminalId);
         if (policy == null) return;
-        PacketDistributor.sendToPlayer(serverPlayer, data.searchPlayers(containerId,
-                request.sequence(), policy, request.query(), request.page()));
+        var online = new HashSet<UUID>();
+        for (var present : serverPlayer.server.getPlayerList().getPlayers()) online.add(present.getUUID());
+        PacketDistributor.sendToPlayer(serverPlayer, data.searchPlayers(request, policy, online));
     }
 
     private void acknowledge(ServerPlayer player, EditPolicy edit, PolicyEditResult.Result result) {
@@ -177,7 +199,7 @@ public final class SecurityMenu extends AbstractContainerMenu {
             case TOGGLE_PERMISSION -> policy.trusted().containsKey(edit.target())
                     ? policy.trust(actor.getUUID(), edit.target(), policy.permissions(edit.target()) ^ edit.permissions())
                     : policy;
-            case TRUST -> policy.trust(actor.getUUID(), edit.target(), Permission.VIEW.bit());
+            case TRUST -> policy.trust(actor.getUUID(), edit.target(), edit.permissions());
             case PERMISSIONS -> policy.trusted().containsKey(edit.target()) ? policy.trust(actor.getUUID(), edit.target(), edit.permissions()) : policy;
             case REMOVE -> policy.remove(actor.getUUID(), edit.target());
             case TRANSFER -> policy.transfer(actor.getUUID(), edit.target());

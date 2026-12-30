@@ -16,7 +16,8 @@ final class AccessPanel {
     static final int BUTTON_HEIGHT = 18;
     /** An 18px slot row plus a 2px gap. */
     private static final int ROW_PITCH = 20;
-    private static final int NAME_HEIGHT = 15;
+    /** A 16px face with the name beside it, and a gap. */
+    private static final int NAME_HEIGHT = 20;
     private static final int TRUST_GAP = 2;
     private static final int STATUS_GAP = 3;
     private final ScreenStyle style;
@@ -58,28 +59,19 @@ final class AccessPanel {
     void draw(GuiGraphics graphics, PolicySnapshot.PlayerEntry selected, boolean hasRows,
             PolicyEditResult.Result editStatus, boolean statusOwnedByPopup) {
         int text = SecurityGui.color(style, PaletteColor.DEFAULT_TEXT_COLOR);
-        int muted = SecurityGui.color(style, PaletteColor.MUTED_TEXT_COLOR);
         int x = box.getX();
         int y = box.getY();
         int width = box.getWidth();
-        int centerX = x + width / 2;
 
         if (selected != null) {
-            SecurityGui.text(graphics, font, font.plainSubstrByWidth(selected.name(), width), x, y + 2, text);
-        }
-        if (selected == null) {
+            PlayerFaces.draw(graphics, selected.id(), x, y, 16);
+            SecurityGui.text(graphics, font, font.plainSubstrByWidth(selected.name(), width - 20), x + 20, y + 4, text);
+        } else {
+            int centerX = x + width / 2;
             int top = y + box.getHeight() / 2 - (hasRows ? 17 : 9);
             SecurityGui.iconSlot(graphics, Icon.LOCKED, centerX - 9, top, 1f);
             if (hasRows) SecurityGui.centeredText(graphics, font, Component.translatable("screen.ae2security.select"),
                     centerX, top + 24, text);
-        } else if (!selected.trusted()) {
-            // Centered in the space the permission switches take for a trusted player.
-            var hint = Component.translatable("screen.ae2security.untrusted_hint");
-            int top = permissionY(0);
-            int space = trustY() - top;
-            int lines = font.split(hint, width - 4).size();
-            SecurityGui.wrappedCentered(graphics, font, hint, centerX,
-                    top + (space - lines * font.lineHeight) / 2, width - 4, muted);
         }
 
         // A saved change shows itself in the switches and the list, so only failures get a line.

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import dev.ae2security.network.EditPolicy;
+import dev.ae2security.network.PlayerFilter;
 import dev.ae2security.network.PlayerSearchRequest;
 import dev.ae2security.network.PlayerSearchResult;
 import dev.ae2security.network.PolicySnapshot;
@@ -14,8 +15,9 @@ import dev.ae2security.network.PolicySnapshot;
  * <p>
  * The server sorts trusted players first, so trusting or removing the selected player moves
  * it to another page. A refresh that no longer lists the selection therefore keeps it and
- * asks the server for that one player by UUID, instead of silently deselecting it. Only the
- * owner paging or typing a new query, or the player leaving the directory, drops a selection.
+ * asks the server for that one player by UUID, instead of silently deselecting it, and so does
+ * changing the filter. Only the owner paging or typing a new query, or the player leaving the
+ * directory, drops a selection.
  */
 final class PlayerListState {
     enum Update {
@@ -38,6 +40,7 @@ final class PlayerListState {
     private PlayerSearchResult processed;
     private UUID lookup;
     private String query = "";
+    private PlayerFilter filter = PlayerFilter.ALL;
     private int page;
     private int total;
     private int sequence;
@@ -65,6 +68,10 @@ final class PlayerListState {
         return query;
     }
 
+    PlayerFilter filter() {
+        return filter;
+    }
+
     int page() {
         return page;
     }
@@ -83,6 +90,22 @@ final class PlayerListState {
         page = 0;
         selection = null;
         schedule(TYPING_DELAY, true);
+    }
+
+    void setFilter(PlayerFilter value) {
+        if (filter == value) return;
+        filter = value;
+        page = 0;
+        schedule(0, true);
+    }
+
+    /** Selects a player the owner picked somewhere else. The server's answer replaces what is known here. */
+    void show(UUID id, String name) {
+        filter = PlayerFilter.ALL;
+        query = "";
+        page = 0;
+        selection = new PolicySnapshot.PlayerEntry(id, name, false, 0, false);
+        schedule(0, true);
     }
 
     void turnPage(int delta) {
@@ -121,8 +144,8 @@ final class PlayerListState {
             return null;
         }
         return lookup != null
-                ? new PlayerSearchRequest(menuId, sequence, lookup.toString(), 0)
-                : new PlayerSearchRequest(menuId, sequence, query, page);
+                ? new PlayerSearchRequest(menuId, sequence, lookup.toString(), 0, PlayerFilter.ALL)
+                : new PlayerSearchRequest(menuId, sequence, query, page, filter);
     }
 
     Update accept(PlayerSearchResult result) {

@@ -35,7 +35,10 @@ import dev.ae2security.MESecurity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -147,7 +150,7 @@ public final class SecurityPlacement {
             return false;
         }
 
-        if (!allowClaims(grids, player, placingSecurityTerminal, terminalIds.size())) {
+        if (!allowClaims(grids, player, placingSecurityTerminal, terminalIds)) {
             SecurityAccess.notice(player, Component.translatable("message.ae2security.claim_denied"));
             return false;
         }
@@ -156,43 +159,23 @@ public final class SecurityPlacement {
     }
 
     /**
-     * Securing or absorbing an existing unprotected network is a claim, so it requires having helped build it.
-     * Placing a terminal needs ownership of a node somewhere in the touched grids; a cable that would merge a
-     * protected grid with an unprotected one needs ownership in each unprotected grid. Grids where no node has
-     * a recorded owner (machine-placed hardware, very old worlds) stay open to everyone.
+     * Securing an unprotected network, or joining it to a protected one, is a claim on it: see {@link NetworkClaim}.
+     * A joined network falls to the protected network's owner, so what that owner built counts for the player too.
      */
     private static boolean allowClaims(Set<IGrid> grids, Player player, boolean placingSecurityTerminal,
-            int terminalCount) {
-        if (grids.isEmpty()) return true;
-        var id = player.getUUID();
-        if (placingSecurityTerminal) return ownsOrUnowned(grids, id);
-        if (terminalCount != 1) return true;
+            Set<UUID> terminalIds) {
+        if (grids.isEmpty() || SecurityAccess.bypassing(player)) return true;
+        var claimants = new java.util.HashSet<UUID>();
+        claimants.add(player.getUUID());
+        if (placingSecurityTerminal) return NetworkClaim.builtMost(grids, claimants);
+        if (terminalIds.size() != 1) return true;
+        var policy = SecuritySavedData.get(player.getServer()).policy(terminalIds.iterator().next());
+        if (policy != null) claimants.add(policy.owner());
         for (var grid : grids) {
-            if (grid.getService(ISecurityGrid.class).terminalIds().isEmpty() && !ownsOrUnowned(Set.of(grid), id)) {
-                return false;
-            }
+            if (grid.getService(ISecurityGrid.class).terminalIds().isEmpty()
+                    && !NetworkClaim.builtMost(Set.of(grid), claimants)) return false;
         }
         return true;
-    }
-
-    /**
-     * True if the player owns a node in the grids, or no node in them has an owner at all. This scans whole
-     * grids, which is acceptable because it only runs on terminal placement and unprotected-grid merges; it
-     * exits on the first match.
-     */
-    private static boolean ownsOrUnowned(Set<IGrid> grids, UUID id) {
-        boolean anyNodes = false;
-        boolean anyOwner = false;
-        for (var grid : grids) {
-            for (var node : grid.getNodes()) {
-                anyNodes = true;
-                var owner = node.getOwningPlayerProfileId();
-                if (owner == null) continue;
-                if (owner.equals(id)) return true;
-                anyOwner = true;
-            }
-        }
-        return !anyNodes || !anyOwner;
     }
 
     /** Undo the client's predicted part/host when authorization rejects a use-on action. */
@@ -210,6 +193,14 @@ public final class SecurityPlacement {
         if (!(actor instanceof net.minecraft.server.level.ServerPlayer player) || !SecurityHardware.loaded(player.level(), pos)) return;
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(player.level(), pos));
         appeng.util.Platform.sendImmediateBlockEntityUpdate(player, pos);
+    }
+
+    /** Undo the client's prediction that the held stack shrank. */
+    public static void resyncHand(Player actor, InteractionHand hand) {
+        if (!(actor instanceof net.minecraft.server.level.ServerPlayer player)) return;
+        int slot = hand == InteractionHand.MAIN_HAND ? player.getInventory().selected : Inventory.SLOT_OFFHAND;
+        player.connection.send(new ClientboundContainerSetSlotPacket(ClientboundContainerSetSlotPacket.PLAYER_INVENTORY,
+                0, slot, player.getItemInHand(hand).copy()));
     }
 
     private static boolean allowBuild(Set<IGrid> grids, Player player) {

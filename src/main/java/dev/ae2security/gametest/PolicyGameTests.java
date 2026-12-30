@@ -268,6 +268,11 @@ public final class PolicyGameTests {
             menu.edit(owner, edit(1, granted.revision(), guest, EditPolicy.Action.REMOVE, ""));
             helper.assertFalse(data.policy(id).trusted().containsKey(guest), "remove must end trust");
             helper.assertValueEqual(0, data.policy(id).permissions(guest), "removed player's permissions");
+
+            menu.edit(owner, new EditPolicy(1, 9, data.policy(id).revision(), guest, EditPolicy.Action.TRUST,
+                    Permission.INSERT.bit(), ""));
+            helper.assertValueEqual(Permission.VIEW.bit() | Permission.INSERT.bit(), data.policy(id).permissions(guest),
+                    "trusting with a permission grants it together with View");
             helper.assertTrue(owner.containerMenu == menu, "ordinary edits keep the screen open");
             close(owner);
             helper.destroyBlock(TERMINAL_POS);

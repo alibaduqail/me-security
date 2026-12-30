@@ -2,7 +2,7 @@
 
 ME Security is a NeoForge addon for Applied Energistics 2 that restores a classic-inspired ME Security Terminal. The terminal is an AE2 cable part; attaching it makes an ME grid private to its owner and lets that owner grant per-player access.
 
-The current release is **1.3.3**. Its payload protocol (version 6) is incompatible with 1.1.0 and
+The current release is **1.4.0**. Its payload protocol (version 7) is incompatible with 1.3.3 and
 earlier, so clients and servers must update together. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 ME Security is licensed under the GNU Lesser General Public License v3.0 or later.
 
@@ -24,16 +24,16 @@ The AE2 version is deliberately exact, and AE2 Wireless Terminals is limited to 
 
 ## Using the terminal
 
-Attach the terminal to an ME cable or a compatible device face, just like an ordinary AE2 terminal. It shares the cable-bus block with cables and other parts and uses one channel. The player who places a fresh terminal becomes its owner. Terminals must be placed by a player, not a machine such as a deployer. Right-click the terminal to open its management screen, search players previously seen by the server, and grant or remove trust. Trust always includes permission to open and view the network; a newly trusted player starts without any additional permissions.
+Attach the terminal to an ME cable or a compatible device face, just like an ordinary AE2 terminal. It shares the cable-bus block with cables and other parts and uses one channel. The player who places a fresh terminal becomes its owner. Terminals must be placed by a player, not a machine such as a deployer. Right-click the terminal to open its management screen, search players previously seen by the server, and grant or remove trust. Trust always includes permission to open and view the network; a newly trusted player starts without any additional permissions, unless the owner trusts them by turning on a permission.
 
-Only a player who helped build a network can secure it: placing a terminal on an existing network requires owning at least one of its nodes, while networks where no node has a recorded owner (machine-placed hardware, very old worlds) stay open to anyone. The same rule stops you from joining your protected network to someone else's unprotected network with a cable. Extending your own network is unaffected.
+Only the player who built most of a network can secure it: placing a terminal on an existing network requires having placed more of its devices than any other player. Cables, quartz fiber and toggle buses do not count unless the network has nothing else, and a tie secures nothing until one player adds a device. Networks where no device or cable has a recorded owner (machine-placed hardware, very old worlds) stay open to anyone. The same rule stops you from joining your protected network to someone else's unprotected network with a cable; what the protected network's owner built counts for a trusted builder there. Extending your own network is unaffected. An operator with `/mesecurity bypass` on is exempt. Until a network is secured, anyone can still use it, break it or build on it, so place the terminal early.
 
 Only the owner can edit permissions or manage patterns. Transferring ownership, from the arrow tab in the screen's left toolbar, opens a confirmation window that requires the selected player's name. Trusted entries remain after transfer, while the previous owner loses access unless the new owner trusts them later.
 
 | Permission | Effect |
 |---|---|
-| Insert | Deposit items and fluids through terminals, container interactions, and supported wireless shortcuts. |
-| Extract | Withdraw items and fluids, including network ingredients used by manual terminal crafting. |
+| Insert | Deposit items and fluids through terminals, container interactions, and supported wireless shortcuts, and put items in Chargers. |
+| Extract | Withdraw items and fluids, including network ingredients used by manual terminal crafting, and take items out of Chargers. |
 | Craft | Calculate, submit, pause, and cancel autocrafting jobs. Does not allow withdrawing the results. |
 | Collect | Withdraw your own completed final products, up to the requested quantity, without Extract. With reversible patterns (blocks and ingots, for example) this can turn network stock into withdrawable items, so grant it deliberately. |
 | Build | Place, remove, recolor, and configure AE2 network hardware, including add-on devices and physical storage cells. |
@@ -52,11 +52,11 @@ With Jade or WTHIT installed, looking at a Security Terminal shows its owner's n
 
 The terminal notices when a player you have not trusted is denied on its network: opening a terminal or device, moving items, building on it or breaking it, tampering with the Security Terminal itself, or a wireless terminal that is still linked. A trusted player who merely lacks one permission is never reported, and neither is an operator using the admin bypass. Nothing is raised while conflicting terminals block the network for everyone, or for checks the player did not start, such as AE2 rechecking an open screen.
 
-Each report is written to the server log, limited to one per intruder and terminal each minute. Players hear about it through an Intrusion Alert Card, and redstone through a Security Emitter.
+The terminal's owner can read the last 20 attempts in its screen: who tried what, how often and how long ago. Attempts of the same kind by the same player within ten minutes count as one entry. The log is saved with the world and ends with the terminal. Each report is also written to the server log, limited to one per intruder and terminal each minute. Players hear about it through an Intrusion Alert Card, and redstone through a Security Emitter.
 
 ### Intrusion Alert Card
 
-An upgrade card (an advanced card and a wireless receiver) for AE2's wireless and wireless crafting terminals, and for AE2 Wireless Terminals' terminals when that mod is installed. One card per terminal. The network's owner and every trusted player who is online with a carded terminal in their inventory or offhand, linked to a wireless access point on the network, is told of each report: a line above the hotbar naming the player, the permission they were denied and the Security Terminal's position, with a ping only they hear. Range and dimension do not matter, the network's chunks need not be loaded, and the terminal uses no power for it. Alerts are live only: nothing is kept for players who are offline or not carrying a card. Remove the card to stop them.
+An upgrade card (an advanced card and a wireless receiver) for AE2's wireless and wireless crafting terminals, and for AE2 Wireless Terminals' terminals when that mod is installed. One card per terminal. The network's owner and every trusted player who is online with a carded terminal in their inventory or offhand, linked to a wireless access point on the network, is told of each report: a line above the hotbar naming the player, the permission they were denied and the Security Terminal's position, with a ping only they hear. Range and dimension do not matter, the network's chunks need not be loaded, and the terminal uses no power for it. Alerts are live only; what the owner missed is in the terminal's log of denied attempts. Remove the card to stop them.
 
 ### Security Emitter
 
@@ -79,7 +79,7 @@ The same terminal protects ordinary AE2 drives, controllers, crafting CPUs, quan
 
 Menu access is classified with three menu-type tags: `ae2security:owner_menus` (owner only), `ae2security:hardware_menus` (Build), and `ae2security:storage_menus` (View; storage transactions are still checked separately). Owner beats hardware, which beats storage. AE2's crafting amount and confirmation screens need Craft, and its crafting CPU and status screens need View. Any other AE2-based menu, such as an add-on machine screen, needs Build. Pack makers can extend or override the classification with a datapack at `data/ae2security/tags/menu/owner_menus.json`, `hardware_menus.json`, or `storage_menus.json`.
 
-Build also covers P2P attunement, facade installation, monitor settings, and physical view cells in shared terminals. Conversion-monitor deposits and withdrawals use Insert and Extract permissions independently of Build.
+Build also covers P2P attunement, facade installation, monitor settings, and physical view cells in shared terminals. Conversion-monitor deposits and withdrawals, and putting an item into a Charger or taking it out by hand, use Insert and Extract permissions independently of Build.
 
 Protected hardware survives explosions. Storage cells in drives, ME Chests, ME IO Ports, and Spatial IO Ports must be inserted and removed manually by a player with Build permission. Cell-slot hoppers and buses are disabled on protected networks; ordinary item/fluid automation and internal IO Port processing continue. Cached handlers cannot retain access after protection is installed. Unprotected networks retain AE2's normal behavior.
 
@@ -103,6 +103,6 @@ A terminal placed with no owning player, such as by an automated placer that has
 
 ME Security controls player access through supported AE2 and AE2 Wireless Terminals menus, network storage transactions, crafting requests, crafting controls, and wireless restock inventory synchronization. Machine automation has no player principal and continues normally. Jobs already accepted by a crafting CPU continue after the initiating player's access changes.
 
-Hardware protection applies to native AE2 network devices and to add-on blocks that host AE2 grid nodes, and follows actual network connections, including conservative protection during unresolved topology. Add-on menus that the tags above do not classify require Build; add-on pattern-management screens become owner-only only when a pack adds them to `owner_menus`. Hopper and bus protection for storage-cell slots covers add-on devices only when they extend AE2's drive, ME Chest, IO Port, Spatial IO Port, or quantum bridge. It does not protect arbitrary third-party movers or tools, vanilla and third-party world-editing commands such as `/setblock` or WorldEdit, external inventories, or machine outputs. The only administrative commands the mod provides are the `/mesecurity` recovery commands below; it does not provide land claims, an access history beyond the intrusion alarm, or lockdown controls.
+Hardware protection applies to native AE2 network devices and to add-on blocks that host AE2 grid nodes, and follows actual network connections, including conservative protection during unresolved topology. Add-on menus that the tags above do not classify require Build; add-on pattern-management screens become owner-only only when a pack adds them to `owner_menus`. Hopper and bus protection for storage-cell slots covers add-on devices only when they extend AE2's drive, ME Chest, IO Port, Spatial IO Port, or quantum bridge. It does not protect arbitrary third-party movers or tools, vanilla and third-party world-editing commands such as `/setblock` or WorldEdit, external inventories, or machine outputs. The only administrative commands the mod provides are the `/mesecurity` recovery commands below; it does not provide land claims, an access history beyond the log of denied attempts, or lockdown controls.
 
 Compatibility is limited to the versions in the table; AE2 must match exactly. Adding another terminal mod or changing an existing menu or packet path requires an explicit integration review; unknown integrations are not claimed to be protected.
