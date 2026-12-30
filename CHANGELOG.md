@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 - 2026-12-29
 
 ### Added
 
@@ -18,6 +18,7 @@
 
 - The network protocol changed to version 7, so the client and the server must both update.
 - The save format is unchanged. An older version ignores the log and drops it the next time it saves.
+- Minecraft 1.21.1, NeoForge 21.1.250 or newer 21.1.x, AE2 19.2.20 and GuideME 21.1.1 or newer. AE2 Wireless Terminals 19.5.1 through 19.6.x is optional.
 
 ## 1.3.3 - 2026-12-27
 
