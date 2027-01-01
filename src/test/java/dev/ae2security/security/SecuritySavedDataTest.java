@@ -200,6 +200,32 @@ class SecuritySavedDataTest {
         assertTrue(fresh.players().isEmpty(), "a world without the file starts empty");
     }
 
+    @Test void aSaveThatFailsHalfwayLeavesTheLastGoodFile(@TempDir Path folder) throws Exception {
+        var file = folder.resolve(NAME + ".dat");
+        var storage = storage(folder);
+        var data = storage.computeIfAbsent(SecuritySavedData::load, SecuritySavedData.empty(() -> file), NAME);
+        var first = UUID.randomUUID();
+        data.create(first, UUID.randomUUID());
+        storage.save();
+        byte[] good = Files.readAllBytes(file);
+
+        // A folder where the new file has to go makes the write fail, as a full disk would.
+        var blocked = Files.createDirectory(folder.resolve(NAME + ".dat.new"));
+        var second = UUID.randomUUID();
+        data.create(second, UUID.randomUUID());
+        storage.save();
+        assertArrayEquals(good, Files.readAllBytes(file), "the last good file is untouched");
+        assertTrue(data.isDirty(), "the unsaved change is not forgotten");
+
+        Files.delete(blocked);
+        storage.save();
+        assertFalse(data.isDirty());
+        assertFalse(Files.exists(blocked), "no temporary file is left behind");
+        var reloaded = storage(folder).computeIfAbsent(SecuritySavedData::load, SecuritySavedData.empty(() -> file), NAME);
+        assertEquals(data.policy(first), reloaded.policy(first));
+        assertEquals(data.policy(second), reloaded.policy(second), "the next save catches up");
+    }
+
     private static DimensionDataStorage storage(Path folder) {
         // Minecraft runs its data fixer over every saved-data file before handing it over.
         return new DimensionDataStorage(folder.toFile(), DataFixers.getDataFixer());

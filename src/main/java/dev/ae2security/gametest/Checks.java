@@ -44,7 +44,7 @@ final class Checks {
         return player;
     }
 
-    /** Hands a packet to the server the way it arrives from a client. */
+    /** Reads a packet back from its network form and runs its handler, without the dispatch in between. */
     static void receive(ServerPlayer player, BasePacket packet, Function<FriendlyByteBuf, BasePacket> reader) {
         var sent = (ServerboundCustomPayloadPacket) packet.toPacket(NetworkDirection.PLAY_TO_SERVER);
         var data = sent.getData();

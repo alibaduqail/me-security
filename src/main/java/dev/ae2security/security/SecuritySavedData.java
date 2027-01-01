@@ -1,7 +1,13 @@
 package dev.ae2security.security;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
@@ -460,5 +466,36 @@ public final class SecuritySavedData extends SavedData {
         });
         tag.put("craftedOutputs", outputs);
         return tag;
+    }
+
+    /**
+     * Minecraft 1.20.1 overwrites the file in place, so a crash or a full disk in the middle of a save leaves it cut
+     * short, and a server with an unreadable policy file refuses to start. The new data is therefore completed in a
+     * second file, which then replaces the first in one step. After a failure the old file stays and the data stays
+     * dirty, so that the next save tries again.
+     */
+    @Override
+    public void save(File file) {
+        if (!isDirty()) return;
+        var root = new CompoundTag();
+        root.put("data", save(new CompoundTag()));
+        NbtUtils.addCurrentDataVersion(root);
+        var target = file.toPath();
+        var complete = target.resolveSibling(target.getFileName() + ".new");
+        try {
+            NbtIo.writeCompressed(root, complete.toFile());
+            // Without this, a power cut could keep the replacement but lose what was written to it.
+            try (var channel = FileChannel.open(complete, StandardOpenOption.WRITE)) {
+                channel.force(true);
+            }
+            try {
+                Files.move(complete, target, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(complete, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+            setDirty(false);
+        } catch (IOException e) {
+            LOGGER.error("Could not save the ME Security policies to {}; the previous file is unchanged", target, e);
+        }
     }
 }

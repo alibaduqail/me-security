@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,8 @@ import org.objectweb.asm.tree.ClassNode;
  */
 class MixinRemapTest {
     private static final Set<String> INJECTORS = Set.of("Inject", "Redirect", "WrapOperation", "WrapMethod");
+    /** An injection point's target: owner, name and descriptor. */
+    private static final Pattern CALL = Pattern.compile("L([^;]+);([^(]+)(\\(.*)");
 
     @Test
     void hooksOnOverriddenMinecraftMethodsAreRemapped() throws Exception {
@@ -50,6 +54,52 @@ class MixinRemapTest {
             }
         }
         assertTrue(checked > 40, "only " + checked + " hooks were found");
+    }
+
+    /** The same mistake one level down: a hook placed at a call to one of Minecraft's own methods. */
+    @Test
+    void hooksAtCallsToMinecraftMethodsAreRemapped() throws Exception {
+        int checked = 0;
+        for (var mixin : mixins()) {
+            var node = read(mixin);
+            var declaration = node.invisibleAnnotations.stream().filter(a -> a.desc.endsWith("/Mixin;")).findFirst().orElseThrow();
+            boolean classRemap = (boolean) values(declaration).getOrDefault("remap", true);
+            for (var method : node.methods) {
+                if (method.visibleAnnotations == null) continue;
+                for (var annotation : method.visibleAnnotations) {
+                    var values = values(annotation);
+                    var at = values.get("at");
+                    if (at == null) continue;
+                    boolean hookRemap = (boolean) values.getOrDefault("remap", classRemap);
+                    for (var point : at instanceof List<?> points ? points : List.of(at)) {
+                        var where = values((AnnotationNode) point);
+                        var call = CALL.matcher(String.valueOf(where.get("target")));
+                        if (!call.matches() || !call.group(1).startsWith("net/minecraft/")) continue;
+                        boolean remap = (boolean) where.getOrDefault("remap", hookRemap);
+                        assertEquals(minecraftDeclares(call.group(1).replace('/', '.'), call.group(2), call.group(3)), remap,
+                                mixin + " hooks a call to " + where.get("target"));
+                        checked++;
+                    }
+                }
+            }
+        }
+        assertTrue(checked >= 3, "only " + checked + " calls were found");
+    }
+
+    /** Whether Minecraft declares exactly this method. One that Forge added keeps its name everywhere. */
+    private static boolean minecraftDeclares(String owner, String name, String descriptor) throws ClassNotFoundException {
+        var pending = new ArrayDeque<Class<?>>(List.of(Class.forName(owner, false, MixinRemapTest.class.getClassLoader())));
+        while (!pending.isEmpty()) {
+            var type = pending.poll();
+            for (var declared : type.getDeclaredMethods()) {
+                if (declared.getName().equals(name) && Type.getMethodDescriptor(declared).equals(descriptor)) {
+                    return type.getName().startsWith("net.minecraft.");
+                }
+            }
+            if (type.getSuperclass() != null) pending.add(type.getSuperclass());
+            pending.addAll(List.of(type.getInterfaces()));
+        }
+        throw new AssertionError(owner + " has no method " + name + descriptor);
     }
 
     /** Whether Minecraft itself declares a method of this name in the class or anything above it. */
