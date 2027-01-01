@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.4.0-1.20.1 - Unreleased
+## 1.4.1-1.20.1 - Unreleased
 
-First release for Minecraft 1.20.1, on Forge. It has everything in 1.4.0 for Minecraft 1.21.1, listed below. AE2 dropped its own security terminal in this version of Minecraft; this brings one back.
+First release for Minecraft 1.20.1, on Forge. It has everything in 1.4.1 for Minecraft 1.21.1, listed below. AE2 dropped its own security terminal in this version of Minecraft; this brings one back.
 
 ### Differences from Minecraft 1.21.1
 
@@ -12,6 +12,24 @@ First release for Minecraft 1.20.1, on Forge. It has everything in 1.4.0 for Min
 ### Compatibility
 
 - Minecraft 1.20.1, Forge 47.1.3 or newer 47.x, AE2 15.4.10 through 15.4.12 and GuideME 20.1.7 or newer 20.1.x. AE2 Wireless Terminals 15.3.3 is optional.
+
+## 1.4.1 - 2027-01-01
+
+### Security
+
+- **A storage bus loses an ME Chest when its builder loses access.** A bus that was already attached to an ME Chest could go on reading, taking and inserting after its builder lost Build, or after the network got its first Security Terminal. It is now checked for as long as it is attached.
+- Placing a facade by clicking an empty spot in a cable's block now needs Build like any other. Only a modified game client could do that.
+- The network status screen no longer sends its list once after the player lost access to it.
+
+### Fixed
+
+- A memory card that may not change a P2P tunnel no longer reports that its settings were loaded.
+- A policy file that is missing one of its lists now stops the server, like any other damaged one, instead of loading as if nobody were trusted.
+
+### Compatibility
+
+- No save format or network protocol changes from 1.4.0, so 1.4.0 and 1.4.1 clients and servers can connect to each other. The fixes only need the server to update.
+- Minecraft 1.21.1, NeoForge 21.1.250 or newer 21.1.x, AE2 19.2.20 and GuideME 21.1.1 or newer. AE2 Wireless Terminals 19.5.1 through 19.6.x is optional.
 
 ## 1.4.0 - 2026-12-29
 
