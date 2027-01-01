@@ -1,9 +1,9 @@
 # ME Security
 
-ME Security is a NeoForge addon for Applied Energistics 2 that restores a classic-inspired ME Security Terminal. The terminal is an AE2 cable part; attaching it makes an ME grid private to its owner and lets that owner grant per-player access.
+ME Security is a Forge addon for Applied Energistics 2 that restores a classic-inspired ME Security Terminal. The terminal is an AE2 cable part; attaching it makes an ME grid private to its owner and lets that owner grant per-player access.
 
 The current release is **1.4.0**. Its payload protocol (version 7) is incompatible with 1.3.3 and
-earlier, so clients and servers must update together. See [CHANGELOG.md](CHANGELOG.md) for release notes.
+earlier, so clients and servers must update together. This branch is the Minecraft 1.20.1 version; `main` is 1.21.1. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 ME Security is licensed under the GNU Lesser General Public License v3.0 or later.
 
 ## Requirements
@@ -12,15 +12,15 @@ Install the same mod set on the client and dedicated server.
 
 | Component | Supported version | Required |
 |---|---:|---:|
-| Minecraft | 1.21.1 | Yes |
-| Java | 21 | Yes |
-| NeoForge | 21.1.250 or newer 21.1.x | Yes |
-| Applied Energistics 2 | 19.2.20 | Yes |
-| GuideME | 21.1.1 or newer | Yes; separate mod that AE2 requires |
-| AE2 Wireless Terminals | 19.5.1 to 19.6.x | No |
+| Minecraft | 1.20.1 | Yes |
+| Java | 17 | Yes |
+| Forge | 47.1.3 or newer 47.x | Yes |
+| Applied Energistics 2 | 15.4.10 to 15.4.12 | Yes |
+| GuideME | 20.1.7 or newer 20.1.x | Yes; separate mod that AE2 requires |
+| AE2 Wireless Terminals | 15.3.3 | No |
 | Jade or WTHIT | Any version AE2 supports | No |
 
-The AE2 version is deliberately exact, and AE2 Wireless Terminals is limited to the 19.5.1 to 19.6.x range. ME Security uses version-targeted enforcement hooks and refuses unsupported combinations instead of silently disabling a check. NeoForge and GuideME accept newer releases.
+The AE2 range is deliberately narrow, and AE2 Wireless Terminals is limited to 15.3.3. ME Security uses version-targeted enforcement hooks and refuses unsupported combinations instead of silently disabling a check. Forks of AE2 are not supported. Forge and GuideME accept newer releases.
 
 ## Using the terminal
 
@@ -34,7 +34,7 @@ Only the owner can edit permissions or manage patterns. Transferring ownership, 
 |---|---|
 | Insert | Deposit items and fluids through terminals, container interactions, and supported wireless shortcuts, and put items in Chargers. |
 | Extract | Withdraw items and fluids, including network ingredients used by manual terminal crafting, and take items out of Chargers. |
-| Craft | Calculate, submit, pause, and cancel autocrafting jobs. Does not allow withdrawing the results. |
+| Craft | Calculate, submit, and cancel autocrafting jobs. Does not allow withdrawing the results. |
 | Collect | Withdraw your own completed final products, up to the requested quantity, without Extract. With reversible patterns (blocks and ingots, for example) this can turn network stock into withdrawable items, so grant it deliberately. |
 | Build | Place, remove, recolor, and configure AE2 network hardware, including add-on devices and physical storage cells. |
 
@@ -77,7 +77,7 @@ Only its owner can dismantle a Security Terminal or break the cable-bus block co
 
 The same terminal protects ordinary AE2 drives, controllers, crafting CPUs, quantum bridges, spatial devices, cables, and cable parts. Hardware from AE2 add-ons is protected the same way when its block hosts an AE2 grid node, whichever mod registered it; add-on cable parts already live in AE2's cable bus. A device whose grid node is not available yet counts as unresolved and stays protected. Build permission grants full hardware trust: it allows mining, wrench removal, configuration, and manual storage-cell management, including access to the contents of removable cells. Security and pattern-management screens remain owner-only.
 
-Menu access is classified with three menu-type tags: `ae2security:owner_menus` (owner only), `ae2security:hardware_menus` (Build), and `ae2security:storage_menus` (View; storage transactions are still checked separately). Owner beats hardware, which beats storage. AE2's crafting amount and confirmation screens need Craft, and its crafting CPU and status screens need View. Any other AE2-based menu, such as an add-on machine screen, needs Build. Pack makers can extend or override the classification with a datapack at `data/ae2security/tags/menu/owner_menus.json`, `hardware_menus.json`, or `storage_menus.json`.
+Menu access is classified with three menu-type tags: `ae2security:owner_menus` (owner only), `ae2security:hardware_menus` (Build), and `ae2security:storage_menus` (View; storage transactions are still checked separately). Owner beats hardware, which beats storage. AE2's crafting amount and confirmation screens need Craft, and its crafting CPU and status screens need View. Any other AE2-based menu, such as an add-on machine screen, needs Build. Pack makers can extend or override the classification with a datapack at `data/ae2security/tags/menu/owner_menus.json`, `hardware_menus.json`, or `storage_menus.json`. On Minecraft 1.20.1 AE2 registers the menus of AE2 Wireless Terminals, and of other add-ons that use its menu builder, under the `ae2` namespace.
 
 Build also covers P2P attunement, facade installation, monitor settings, and physical view cells in shared terminals. Conversion-monitor deposits and withdrawals, and putting an item into a Charger or taking it out by hand, use Insert and Extract permissions independently of Build.
 
@@ -105,4 +105,4 @@ ME Security controls player access through supported AE2 and AE2 Wireless Termin
 
 Hardware protection applies to native AE2 network devices and to add-on blocks that host AE2 grid nodes, and follows actual network connections, including conservative protection during unresolved topology. Add-on menus that the tags above do not classify require Build; add-on pattern-management screens become owner-only only when a pack adds them to `owner_menus`. Hopper and bus protection for storage-cell slots covers add-on devices only when they extend AE2's drive, ME Chest, IO Port, Spatial IO Port, or quantum bridge. It does not protect arbitrary third-party movers or tools, vanilla and third-party world-editing commands such as `/setblock` or WorldEdit, external inventories, or machine outputs. The only administrative commands the mod provides are the `/mesecurity` recovery commands below; it does not provide land claims, an access history beyond the log of denied attempts, or lockdown controls.
 
-Compatibility is limited to the versions in the table; AE2 must match exactly. Adding another terminal mod or changing an existing menu or packet path requires an explicit integration review; unknown integrations are not claimed to be protected.
+Compatibility is limited to the versions in the table. Adding another terminal mod or changing an existing menu or packet path requires an explicit integration review; unknown integrations are not claimed to be protected.

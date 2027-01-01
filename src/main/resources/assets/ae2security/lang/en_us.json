@@ -70,7 +70,7 @@
   "screen.ae2security.remove": "Remove trust",
   "screen.ae2security.remove_confirm": "Click again to remove",
   "screen.ae2security.remove_hint": "Takes away all of their access.",
-  "screen.ae2security.trust_hint": "Lets them open and view the network. To give more, use the switches.",
+  "screen.ae2security.trust_hint": "Lets them open and view the network. To give more, use the check boxes.",
   "screen.ae2security.transfer": "Transfer ownership",
   "screen.ae2security.confirm_transfer": "Confirm",
   "screen.ae2security.transfer_name": "Player name",

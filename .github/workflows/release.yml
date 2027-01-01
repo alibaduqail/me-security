@@ -1,11 +1,12 @@
 name: Release
 
-# Pushing a tag such as v1.2.3 builds that commit and publishes it to GitHub Releases,
-# Modrinth and CurseForge. The tag must match mod_version in gradle.properties, the
-# tagged commit must be on main, and CHANGELOG.md must have a "## 1.2.3" section.
+# Pushing a tag such as v1.2.3-1.20.1 builds that commit and publishes it to GitHub Releases,
+# Modrinth and CurseForge. The tag must match mod_version and minecraft_version in
+# gradle.properties, the tagged commit must be on mc/1.20.1-forge, and CHANGELOG.md must have a
+# "## 1.2.3-1.20.1" section. The 1.21.1 version is released from main with plain v1.2.3 tags.
 on:
   push:
-    tags: ['v*']
+    tags: ['v*-1.20.1']
 
 permissions:
   contents: read
@@ -46,16 +47,15 @@ jobs:
         id: version
         run: |
           version="${GITHUB_REF_NAME#v}"
-          mod_version="$(sed -n 's/^mod_version=//p' gradle.properties)"
-          ae2_version="$(sed -n 's/^ae2_version=//p' gradle.properties)"
+          mod_version="$(sed -n 's/^mod_version=//p' gradle.properties)-$(sed -n 's/^minecraft_version=//p' gradle.properties)"
 
           if [ "$version" != "$mod_version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match mod_version=$mod_version in gradle.properties."
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $mod_version in gradle.properties."
             exit 1
           fi
 
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::Tag $GITHUB_REF_NAME points at a commit that is not on main."
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/mc/1.20.1-forge; then
+            echo "::error::Tag $GITHUB_REF_NAME points at a commit that is not on mc/1.20.1-forge."
             exit 1
           fi
 
@@ -78,17 +78,19 @@ jobs:
           fi
 
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "ae2_version=$ae2_version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          # Gradle runs on the last one; the mod is compiled and tested with 17.
+          java-version: |
+            17
+            21
 
       # Also validates the Gradle wrapper jar against Gradle's published checksums.
       - uses: gradle/actions/setup-gradle@v6
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/mc/1.20.1-forge' }}
 
       - name: Build
         run: ./gradlew build --stacktrace
@@ -96,7 +98,6 @@ jobs:
       - name: Write GitHub release notes
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          AE2_VERSION: ${{ steps.version.outputs.ae2_version }}
         run: |
           jar="ae2security-$VERSION.jar"
           sources="ae2security-$VERSION-sources.jar"
@@ -113,7 +114,7 @@ jobs:
             echo
             echo '### Files'
             echo
-            echo "- \`$jar\`: the mod. Install it on both client and server, with AE2 $AE2_VERSION."
+            echo "- \`$jar\`: the mod. Install it on both client and server, with Forge 1.20.1 and AE2 15.4.10 to 15.4.12."
             echo "- \`$sources\`: the source code."
             echo "- SHA-256 (\`$jar\`): \`$sha256\`"
           } > build/github-release-notes.md
@@ -142,9 +143,9 @@ jobs:
           name: ME Security Terminal ${{ steps.version.outputs.version }}
           version: ${{ steps.version.outputs.version }}
           changelog-file: build/changelog.md
-          loaders: neoforge
-          game-versions: 1.21.1
-          java: 21
+          loaders: forge
+          game-versions: 1.20.1
+          java: 17
           environment: client | server
           # CurseForge dependencies are given by slug: mc-publish looks numeric IDs up through
           # CurseForge's public API and quietly drops a dependency when that lookup fails.

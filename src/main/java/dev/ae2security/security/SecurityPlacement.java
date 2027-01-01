@@ -324,7 +324,7 @@ public final class SecurityPlacement {
     // ponytail: cap one preview at 8192 probes; larger pylon lines need incremental validation.
     private static final int MAX_PREVIEW_PROBES = 8192;
 
-    /** Read-only version of AE2 19.2.17's MBCalculator bounds/structure/exposed-face rules. */
+    /** Read-only version of AE2 15.4's MBCalculator bounds/structure/exposed-face rules. */
     private static void previewMultiblock(Level level, BlockPos seed, BlockPos changed, BlockEntity next,
             BlockEntity member, SecurityHardware.Networks networks, Set<PreviewBounds> previews) {
         var min = seed.mutable();

@@ -41,13 +41,13 @@ Right-click its face to manage access. Only its owner can open this screen.
 
 1. Find the player. The tabs show who is **Trusted**, who is **Online** and **All** players who
    have joined the server. You can also search by name or UUID; right-click the search field to clear it.
-2. Select their row. Their name and face appear above the switches, so you always see who you
+2. Select their row. Their name and face appear above the check boxes, so you always see who you
    are editing. A green dot on a face means the player is online, and the line under each name
    says what they may do. Scroll or drag the scrollbar to change pages.
 3. Click **Trust player** to let them view storage and crafting information, or turn on a
    permission straight away, which trusts them with it.
-4. Turn the other permissions on or off with the switches. A switch pushed to the right,
-   shown in blue, means the permission is on.
+4. Turn the other permissions on or off with the check boxes. A check mark means the
+   permission is on.
 
 New trusted players start with viewing access only. **Remove trust** revokes all
 their access and forgets their permissions, so it asks you to click twice. Reducing permissions closes that player's affected open ME screen;
@@ -59,7 +59,7 @@ subsequent actions use the new permissions immediately.
 | --- | --- |
 | Insert | Deposit items and fluids, including shift-clicking and fluid containers, and put items in [Chargers](ae2:items-blocks-machines/charger.md). |
 | Extract | Withdraw items and fluids, take network ingredients for manual crafting, and take items out of Chargers. |
-| Craft | Request autocrafting and pause or cancel jobs. Does not allow withdrawing the results. |
+| Craft | Request autocrafting and cancel jobs. Does not allow withdrawing the results. |
 | Collect | Withdraw your own completed final products up to the requested quantity, without Extract. With reversible patterns this can turn network stock into withdrawable items. |
 | Build | Place, remove, recolor, and configure AE2 network hardware, including add-on devices and physical storage cells. |
 

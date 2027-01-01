@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0-1.20.1 - Unreleased
+
+First release for Minecraft 1.20.1, on Forge. It has everything in 1.4.0 for Minecraft 1.21.1, listed below. AE2 dropped its own security terminal in this version of Minecraft; this brings one back.
+
+### Differences from Minecraft 1.21.1
+
+- The Security Terminal's screen follows the look of AE2 for 1.20.1, with check boxes instead of switches.
+- AE2 for 1.20.1 cannot pause crafting jobs or upgrade crafting units in place, so there is nothing to permit there.
+
+### Compatibility
+
+- Minecraft 1.20.1, Forge 47.1.3 or newer 47.x, AE2 15.4.10 through 15.4.12 and GuideME 20.1.7 or newer 20.1.x. AE2 Wireless Terminals 15.3.3 is optional.
+
 ## 1.4.0 - 2026-12-29
 
 ### Security
