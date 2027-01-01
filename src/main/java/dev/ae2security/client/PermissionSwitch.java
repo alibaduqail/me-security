@@ -42,7 +42,8 @@ final class PermissionSwitch extends AECheckbox {
             case INSERT -> Icon.ACCESS_WRITE;
             case EXTRACT -> Icon.ACCESS_READ;
             case CRAFT -> Icon.CRAFT_HAMMER;
-            case COLLECT -> Icon.AUTO_EXPORT_ON;
+            // AE2 15's auto-export icon carries a check mark, which would read as the box being ticked.
+            case COLLECT -> Icon.VIEW_MODE_ALL;
             case BUILD -> Icon.PLACEMENT_ITEM;
         };
     }
