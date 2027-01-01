@@ -35,7 +35,7 @@ public final class PolicyNbt {
     public static SecurityPolicy read(CompoundTag tag, boolean craftImpliesCollect) {
         if (!tag.hasUUID("owner")) throw new IllegalArgumentException("Security policy has no owner");
         var entries = new HashMap<UUID, Integer>();
-        for (var element : tag.getList("trusted", Tag.TAG_COMPOUND)) {
+        for (var element : SecuritySavedData.strictList(tag, "trusted", Tag.TAG_COMPOUND)) {
             var row = (CompoundTag) element;
             if (!row.hasUUID("player")) throw new IllegalArgumentException("Trusted entry has no UUID");
             int permissions = row.getInt("permissions");

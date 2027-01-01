@@ -6,6 +6,7 @@ import appeng.api.parts.IPartItem;
 import appeng.parts.p2p.P2PTunnelPart;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Cancellable;
 import dev.ae2security.security.SecurityHardware;
 import dev.ae2security.security.SecurityPlacement;
 import net.minecraft.core.Direction;
@@ -30,8 +31,10 @@ public abstract class P2PTunnelPartMixin {
             "Lappeng/api/parts/IPartHost;replacePart(Lappeng/api/parts/IPartItem;Lnet/minecraft/core/Direction;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lappeng/api/parts/IPart;"),
             require = 2, allow = 2)
     private IPart ae2security$replace(IPartHost host, IPartItem<?> item, Direction side, Player player,
-            InteractionHand hand, Operation<IPart> original) {
-        return SecurityPlacement.allowReplacement(host, item, side, player)
-                ? original.call(host, item, side, player, hand) : null;
+            InteractionHand hand, Operation<IPart> original, @Cancellable CallbackInfoReturnable<Boolean> callback) {
+        if (SecurityPlacement.allowReplacement(host, item, side, player)) return original.call(host, item, side, player, hand);
+        // End the click here, or AE2 goes on to report that the memory card's settings were loaded.
+        callback.setReturnValue(true);
+        return null;
     }
 }

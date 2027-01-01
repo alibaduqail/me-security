@@ -168,6 +168,17 @@ class SecuritySavedDataTest {
         wrongKind.putString("policies", "not a list");
         assertCorrupt(wrongKind);
 
+        for (var list : List.of("policies", "retired")) {
+            var missing = savedWorld();
+            missing.remove(list);
+            assertCorrupt(missing);
+        }
+        var noTrusted = savedWorld();
+        noTrusted.getList("policies", Tag.TAG_COMPOUND).getCompound(0).getCompound("policy").remove("trusted");
+        assertCorrupt(noTrusted);
+        var empty = new SecuritySavedData().save(new CompoundTag(), RegistryAccess.EMPTY);
+        assertTrue(SecuritySavedData.load(empty, RegistryAccess.EMPTY).players().isEmpty(), "empty lists are fine");
+
         // Exception is what Minecraft swallows; the failure has to be something else.
         assertFalse(Exception.class.isAssignableFrom(SecuritySavedData.CorruptDataError.class));
     }

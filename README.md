@@ -2,7 +2,7 @@
 
 ME Security is a NeoForge addon for Applied Energistics 2 that restores a classic-inspired ME Security Terminal. The terminal is an AE2 cable part; attaching it makes an ME grid private to its owner and lets that owner grant per-player access.
 
-The current release is **1.4.0**. Its payload protocol (version 7) is incompatible with 1.3.3 and
+The current release is **1.4.1**. Its payload protocol (version 7) is incompatible with 1.3.3 and
 earlier, so clients and servers must update together. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 ME Security is licensed under the GNU Lesser General Public License v3.0 or later.
 
