@@ -6,11 +6,11 @@ import appeng.api.networking.*;
 import appeng.api.networking.security.*;
 import appeng.api.config.Actionable;
 import appeng.api.stacks.AEKey;
-import appeng.api.storage.IPatternAccessTermMenuHost;
 import appeng.api.parts.IPartHost;
 import appeng.blockentity.crafting.CraftingBlockEntity;
 import appeng.helpers.WirelessTerminalMenuHost;
 import appeng.items.contents.NetworkToolMenuHost;
+import appeng.items.tools.powered.WirelessTerminalItem;
 import appeng.menu.AEBaseMenu;
 import appeng.menu.implementations.PatternAccessTermMenu;
 import appeng.menu.me.common.MEStorageMenu;
@@ -60,13 +60,13 @@ public final class SecurityAccess {
     public static IGrid grid(Object host) {
         IGridNode node = null;
         if (host instanceof IActionHost actionHost) node = actionHost.getActionableNode();
-        if (node == null && host instanceof IPatternAccessTermMenuHost patternHost) node = patternHost.getGridNode();
         if (node != null) return node.getGrid();
-        if (host instanceof WirelessTerminalMenuHost<?> wireless && !wireless.isClientSide()) {
-            return wireless.getItem().getLinkedGrid(wireless.getItemStack(), wireless.getPlayer().level(), null);
+        if (host instanceof WirelessTerminalMenuHost wireless && !wireless.isClientSide()
+                && wireless.getItemStack().getItem() instanceof WirelessTerminalItem item) {
+            return item.getLinkedGrid(wireless.getItemStack(), wireless.getPlayer().level(), null);
         }
         // The Network Tool's status screen reports on the clicked host; same lookup order as NetworkStatusMenu.
-        if (host instanceof NetworkToolMenuHost<?> tool && tool.getGridHost() != null) {
+        if (host instanceof NetworkToolMenuHost tool && tool.getGridHost() != null) {
             for (var side : net.minecraft.core.Direction.values()) {
                 var grid = gridOf(tool.getGridHost().getGridNode(side));
                 if (grid != null) return grid;

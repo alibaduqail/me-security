@@ -34,9 +34,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /**
  * The intrusion alarm on a real, placed Security Terminal and Security Emitter: who triggers it, what the
@@ -52,7 +52,7 @@ public final class AlarmGameTests {
 
     private AlarmGameTests() {}
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 200)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 200)
     public static void anEmitterWatchingStrangersPulsesOnlyForThemAndEndsByItself(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(CENTER);
@@ -68,7 +68,7 @@ public final class AlarmGameTests {
             var grid = terminal.getGridNode().getGrid();
             data.update(id, data.policy(id).trust(owner.getUUID(), trusted.getUUID(), Permission.VIEW.bit()));
             helper.assertTrue(emitter.isActive(), "precondition: the emitter is powered");
-            helper.assertValueEqual(EmitterTrigger.STRANGERS, emitter.trigger(), "a new emitter watches strangers");
+            Checks.assertValueEqual(EmitterTrigger.STRANGERS, emitter.trigger(), "a new emitter watches strangers");
             helper.assertFalse(lit(level, lamp), "nothing is emitted before an action is denied");
 
             helper.assertFalse(SecurityAccess.allow(grid, trusted, Permission.BUILD, false),
@@ -82,21 +82,21 @@ public final class AlarmGameTests {
 
             helper.assertFalse(SecurityAccess.allow(grid, stranger, Permission.EXTRACT, false), "the stranger is denied");
             helper.assertTrue(SecurityAlarm.pulsing(emitter), "a stranger triggers it");
-            helper.assertValueEqual(0, emitter.isProvidingStrongPower(),
+            Checks.assertValueEqual(0, emitter.isProvidingStrongPower(),
                     "the output changes at the end of the tick, never in the middle of the denied action");
             helper.runAfterDelay(1, () -> {
-                helper.assertValueEqual(15, emitter.isProvidingStrongPower(), "the emitter's output");
+                Checks.assertValueEqual(15, emitter.isProvidingStrongPower(), "the emitter's output");
                 helper.assertTrue(lit(level, lamp), "a lamp in front of the emitter lights");
                 var log = data.denials(id);
-                helper.assertValueEqual(1, log.size(), "logged attempts: the stranger's, not the trusted player's");
-                helper.assertTrue(log.getFirst().player().equals(stranger.getUUID())
-                        && log.getFirst().name().equals("EmitterStranger")
-                        && log.getFirst().permission() == Permission.EXTRACT, "the log names who tried what");
+                Checks.assertValueEqual(1, log.size(), "logged attempts: the stranger's, not the trusted player's");
+                helper.assertTrue(log.get(0).player().equals(stranger.getUUID())
+                        && log.get(0).name().equals("EmitterStranger")
+                        && log.get(0).permission() == Permission.EXTRACT, "the log names who tried what");
                 helper.assertFalse(SecurityAccess.allow(grid, stranger, Permission.EXTRACT, false), "the stranger tries again");
                 helper.runAfterDelay(SecurityAlarm.PULSE_TICKS, () -> {
                     helper.assertFalse(SecurityAlarm.pulsing(emitter),
                             "the pulse lasts an observer's two ticks: an attempt during it does not stretch it");
-                    helper.assertValueEqual(0, emitter.isProvidingStrongPower(), "the output after the pulse");
+                    Checks.assertValueEqual(0, emitter.isProvidingStrongPower(), "the output after the pulse");
                     helper.assertFalse(SecurityAccess.allow(grid, stranger, Permission.EXTRACT, false), "a later attempt");
                     helper.assertTrue(SecurityAlarm.pulsing(emitter), "a later attempt gives a pulse of its own");
                     helper.runAfterDelay(SecurityAlarm.PULSE_TICKS + 10, () -> {
@@ -111,7 +111,7 @@ public final class AlarmGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void anEmitterWatchingEveryoneReactsToTrustedPlayersAndCanBeInverted(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(CENTER);
@@ -126,19 +126,19 @@ public final class AlarmGameTests {
             var grid = terminal.getGridNode().getGrid();
             data.update(id, data.policy(id).trust(owner.getUUID(), trusted.getUUID(), Permission.VIEW.bit()));
             emitter.setInverted(true);
-            helper.assertValueEqual(15, emitter.isProvidingStrongPower(), "an inverted emitter emits while all is quiet");
+            Checks.assertValueEqual(15, emitter.isProvidingStrongPower(), "an inverted emitter emits while all is quiet");
 
             helper.assertTrue(SecurityAccess.allow(grid, owner, Permission.BUILD, false), "precondition: the owner is allowed");
             helper.assertFalse(SecurityAlarm.pulsing(emitter), "an allowed action never triggers it");
             helper.assertFalse(SecurityAccess.allow(grid, trusted, Permission.BUILD, false),
                     "precondition: a trusted player without Build is denied");
             helper.assertTrue(SecurityAlarm.pulsing(emitter), "an emitter watching everyone reacts to a trusted player");
-            helper.assertValueEqual(MenuAccess.OWNER, MenuAccess.of(MESecurity.id("security_emitter")),
+            Checks.assertValueEqual(MenuAccess.OWNER, MenuAccess.of(MESecurity.id("security_emitter")),
                     "only the owner opens a Security Emitter's settings");
             helper.runAfterDelay(1, () -> {
-                helper.assertValueEqual(0, emitter.isProvidingStrongPower(), "an inverted emitter goes dark when triggered");
+                Checks.assertValueEqual(0, emitter.isProvidingStrongPower(), "an inverted emitter goes dark when triggered");
                 emitter.setInverted(false);
-                helper.assertValueEqual(15, emitter.isProvidingStrongPower(), "switching back takes effect at once");
+                Checks.assertValueEqual(15, emitter.isProvidingStrongPower(), "switching back takes effect at once");
                 cleanUp(level, position, id);
                 helper.assertFalse(SecurityAlarm.pulsing(emitter), "a removed emitter is forgotten");
                 helper.succeed();
@@ -146,7 +146,7 @@ public final class AlarmGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void tamperingWithTheTerminalItselfTriggersAnEmitterOnlyForStrangers(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(CENTER);
@@ -163,10 +163,10 @@ public final class AlarmGameTests {
 
             helper.assertFalse(SecurityBreak.allowBlockBreak(host, builder), "precondition: only the owner breaks it");
             helper.assertFalse(SecurityAlarm.pulsing(emitter), "a trusted builder at the terminal is not an intruder");
-            terminal.onUseWithoutItem(builder, Vec3.atCenterOf(position));
+            Checks.use(terminal, builder, ItemStack.EMPTY);
             helper.assertFalse(SecurityAlarm.pulsing(emitter), "nor is a trusted player opening the owner's screen");
 
-            terminal.onUseWithoutItem(stranger, Vec3.atCenterOf(position));
+            Checks.use(terminal, stranger, ItemStack.EMPTY);
             helper.assertTrue(SecurityAlarm.pulsing(emitter), "a stranger trying to open the owner's screen is");
             data.retire(id);
             level.destroyBlock(position, false);
@@ -183,7 +183,7 @@ public final class AlarmGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void onlyPlayersWithStandingCarryingALinkedCardAreAlerted(GameTestHelper helper) {
         var level = helper.getLevel();
         var server = level.getServer();
@@ -220,20 +220,20 @@ public final class AlarmGameTests {
             stranger.getInventory().add(wirelessTerminal(AEItems.WIRELESS_TERMINAL.asItem(), linked, true));
 
             var everyone = List.of(owner, trusted, uncarded, elsewhere, outsider, stranger);
-            helper.assertValueEqual(List.of(owner, trusted),
+            Checks.assertValueEqual(List.of(owner, trusted),
                     IntrusionAlerts.recipients(everyone, grid, data.policy(id), stranger.getUUID()),
                     "the owner and a trusted player carrying a card linked to this network, in the inventory or offhand");
 
             var full = wirelessTerminal(AEItems.WIRELESS_TERMINAL.asItem(), linked, true);
-            var spare = AEItems.WIRELESS_TERMINAL.asItem().getUpgrades(full).addItems(MESecurity.ALERT_CARD.toStack());
+            var spare = AEItems.WIRELESS_TERMINAL.asItem().getUpgrades(full).addItems(new ItemStack(MESecurity.ALERT_CARD.get()));
             helper.assertFalse(spare.isEmpty(), "one card per terminal");
 
             // A real player in the server's list is sent the alert without failing the denied action.
-            var present = helper.makeMockServerPlayerInLevel();
+            var present = Checks.mockServerPlayer(helper);
             try {
                 data.update(id, data.policy(id).trust(owner.getUUID(), present.getUUID(), Permission.VIEW.bit()));
                 present.getInventory().add(wirelessTerminal(AEItems.WIRELESS_TERMINAL.asItem(), linked, true));
-                helper.assertValueEqual(List.of(present), IntrusionAlerts.recipients(List.of(present), grid,
+                Checks.assertValueEqual(List.of(present), IntrusionAlerts.recipients(List.of(present), grid,
                         data.policy(id), stranger.getUUID()), "precondition: the mock player is a recipient");
                 helper.assertFalse(SecurityAccess.allow(grid, stranger, Permission.VIEW, false), "the stranger is denied");
             } finally {
@@ -253,7 +253,7 @@ public final class AlarmGameTests {
     private static ItemStack wirelessTerminal(WirelessTerminalItem item, GlobalPos link, boolean card) {
         var stack = new ItemStack(item);
         WirelessTerminalItem.LINKABLE_HANDLER.link(stack, link);
-        if (card) item.getUpgrades(stack).addItems(MESecurity.ALERT_CARD.toStack());
+        if (card) item.getUpgrades(stack).addItems(new ItemStack(MESecurity.ALERT_CARD.get()));
         return stack;
     }
 
@@ -270,8 +270,8 @@ public final class AlarmGameTests {
     /** An emitter facing up on the terminal's cable, so its signal reaches the block above. */
     private static SecurityEmitterPart emitter(ServerLevel level, BlockPos position, ServerPlayer owner) {
         var part = PartHelper.setPart(level, position, Direction.UP, owner, MESecurity.EMITTER_ITEM.get());
-        if (!(part instanceof SecurityEmitterPart emitter)) throw new IllegalStateException("Could not place GameTest emitter");
-        return emitter;
+        if (part == null) throw new IllegalStateException("Could not place GameTest emitter");
+        return part;
     }
 
     /** An emitter only outputs while its network is powered, so this one gets a creative energy cell below. */
@@ -290,9 +290,9 @@ public final class AlarmGameTests {
         var cable = PartHelper.setPart(level, position, null, owner, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
         if (cable == null) throw new IllegalStateException("Could not place GameTest cable");
         var part = PartHelper.setPart(level, position, Direction.NORTH, owner, MESecurity.TERMINAL_ITEM.get());
-        if (!(part instanceof SecurityTerminalPart terminal)) {
+        if (part == null) {
             throw new IllegalStateException("Could not place GameTest terminal");
         }
-        return terminal;
+        return part;
     }
 }

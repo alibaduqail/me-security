@@ -2,7 +2,6 @@ package dev.ae2security.network;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -12,20 +11,13 @@ import dev.ae2security.security.SecuritySavedData;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.neoforged.neoforge.network.connection.ConnectionType;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import net.minecraft.network.FriendlyByteBuf;
 
 class PayloadCodecTest {
     private static final int MAX_TEXT = 64;
-    private static final String PROTOCOL_VERSION = "7";
 
-    private static <T> T roundTrip(T value, StreamCodec<RegistryFriendlyByteBuf, T> codec) {
-        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY,
-                ConnectionType.NEOFORGE);
+    private static <T> T roundTrip(T value, PacketCodec<T> codec) {
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
             codec.encode(buffer, value);
             return codec.decode(buffer);
@@ -70,8 +62,7 @@ class PayloadCodecTest {
 
     @Test
     void rejectsOversizedPlayerPageBeforeReadingEntries() {
-        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY,
-                ConnectionType.NEOFORGE);
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
             buffer.writeVarInt(4);
             buffer.writeVarInt(1);
@@ -97,12 +88,12 @@ class PayloadCodecTest {
         }
     }
 
-    private static RegistryFriendlyByteBuf newBuffer() {
-        return new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY, ConnectionType.NEOFORGE);
+    private static FriendlyByteBuf newBuffer() {
+        return new FriendlyByteBuf(Unpooled.buffer());
     }
 
     /** Writes the wire form by hand so the text is not limited by the codec's own encoder. */
-    private static void writeEdit(RegistryFriendlyByteBuf buffer, String confirmation) {
+    private static void writeEdit(FriendlyByteBuf buffer, String confirmation) {
         buffer.clear();
         buffer.writeVarInt(4);
         buffer.writeVarInt(31);
@@ -113,7 +104,7 @@ class PayloadCodecTest {
         buffer.writeUtf(confirmation);
     }
 
-    private static void writeSearch(RegistryFriendlyByteBuf buffer, String query) {
+    private static void writeSearch(FriendlyByteBuf buffer, String query) {
         buffer.clear();
         buffer.writeVarInt(4);
         buffer.writeVarInt(72);
@@ -160,27 +151,11 @@ class PayloadCodecTest {
     }
 
     /**
-     * Pins the version handed to NeoForge's registrar. Changing any payload's wire format requires
-     * bumping it, and bumping it locks out every client and server still on the old jar, so
-     * either change has to be made here deliberately as well.
+     * Pins the channel's version. Changing any payload's wire format requires bumping it, and bumping it locks out
+     * every client and server still on the old jar, so either change has to be made here deliberately as well.
      */
     @Test
     void payloadProtocolVersionIsPinned() {
-        var requested = new ArrayList<String>();
-        var event = new RegisterPayloadHandlersEvent() {
-            @Override
-            public PayloadRegistrar registrar(String version) {
-                requested.add(version);
-                // Stop before anything reaches NeoForge's global, register-once payload table.
-                throw new VersionCaptured();
-            }
-        };
-
-        assertThrows(VersionCaptured.class, () -> SecurityPayloads.register(event));
-        assertEquals(List.of(PROTOCOL_VERSION), requested);
-    }
-
-    private static final class VersionCaptured extends RuntimeException {
-        private static final long serialVersionUID = 1L;
+        assertEquals("7", SecurityPayloads.PROTOCOL_VERSION);
     }
 }

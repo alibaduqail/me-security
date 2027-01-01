@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -16,7 +17,6 @@ import dev.ae2security.network.PlayerFilter;
 import dev.ae2security.network.PlayerSearchRequest;
 import dev.ae2security.network.PlayerSearchResult;
 import dev.ae2security.network.PolicySnapshot;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 
@@ -74,10 +74,10 @@ class PlayerDirectorySearchTest {
         var index = new PlayerDirectorySearch(players);
         var byName = search(index, 1, 7, policy, "needle", 0);
         assertEquals(1, byName.total());
-        assertEquals(target, byName.players().getFirst().id());
+        assertEquals(target, byName.players().get(0).id());
         var byUuid = search(index, 1, 8, policy,
                 target.toString().substring(0, 12), 0);
-        assertEquals(target, byUuid.players().getFirst().id());
+        assertEquals(target, byUuid.players().get(0).id());
         assertEquals(6, search(index, 1, 9, policy,
                 "player", 0).players().size());
         assertEquals(9_000, search(index, 1, 10, policy,
@@ -104,7 +104,9 @@ class PlayerDirectorySearchTest {
 
         // The same directory in two different iteration orders must page identically.
         var reversed = new LinkedHashMap<UUID, String>();
-        new ArrayList<>(names.keySet()).reversed().forEach(id -> reversed.put(id, names.get(id)));
+        var backwards = new ArrayList<>(names.keySet());
+        Collections.reverse(backwards);
+        backwards.forEach(id -> reversed.put(id, names.get(id)));
         var hashed = new HashMap<>(names);
 
         var index = new PlayerDirectorySearch(names);
@@ -159,16 +161,15 @@ class PlayerDirectorySearchTest {
         var unknown = new UUID(3, 2);
         var policy = SecurityPolicy.create(owner).trust(owner, unknown, Permission.ALL);
         for (int i = 0; i < 12; i++) data.rememberPlayer(new UUID(4, i), "Player" + i);
-        var restored = SecuritySavedData.load(data.save(new CompoundTag(), RegistryAccess.EMPTY),
-                RegistryAccess.EMPTY);
+        var restored = SecuritySavedData.load(data.save(new CompoundTag()));
         var page = search(restored, 1, 1, policy, "", 0);
         assertEquals(13, page.total());
-        assertEquals(unknown, page.players().getFirst().id());
+        assertEquals(unknown, page.players().get(0).id());
         assertEquals(1, search(restored, 1, 2, policy, "", 2).players().size());
         restored.rememberPlayer(owner, "Owner");
         restored.rememberPlayer(unknown, "Known");
         assertEquals(13, search(restored, 1, 3, policy, "", 0).total());
-        assertEquals("Known", search(restored, 1, 4, policy, "", 0).players().getFirst().name());
+        assertEquals("Known", search(restored, 1, 4, policy, "", 0).players().get(0).name());
     }
 
     @Test

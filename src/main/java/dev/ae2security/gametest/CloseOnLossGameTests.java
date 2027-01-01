@@ -25,9 +25,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** Permission reductions close an open screen only when the lost permission matters to that screen. */
 @GameTestHolder(MESecurity.ID)
@@ -65,14 +65,14 @@ public final class CloseOnLossGameTests {
         }
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void storageMenuClosesOnlyForStorageBits(GameTestHelper helper) {
         var level = helper.getLevel();
         var hub = helper.absolutePos(CENTER);
         var owner = player(level, "CloseOwner", hub);
         var guest = player(level, "CloseGuest", hub);
         var terminal = terminal(level, hub, owner);
-        var storageTerminal = PartHelper.setPart(level, hub, Direction.DOWN, owner, AEParts.TERMINAL.get());
+        var storageTerminal = PartHelper.setPart(level, hub, Direction.DOWN, owner, AEParts.TERMINAL.asItem());
         helper.runAfterDelay(20, () -> {
             var data = SecuritySavedData.get(level.getServer());
             var id = terminal.terminalId();
@@ -100,7 +100,7 @@ public final class CloseOnLossGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void hardwareMenuClosesOnBuildLossOnly(GameTestHelper helper) {
         var level = helper.getLevel();
         var hub = helper.absolutePos(CENTER);

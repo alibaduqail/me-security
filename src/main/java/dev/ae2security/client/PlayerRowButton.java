@@ -37,7 +37,7 @@ final class PlayerRowButton extends Button {
         var font = Minecraft.getInstance().font;
         int color = SecurityGui.color(style, PaletteColor.DEFAULT_TEXT_COLOR);
         SecurityGui.row(graphics, style, this, selected);
-        PlayerFaces.draw(graphics, player.id(), x + 2, y + 1, 16);
+        PlayerFaces.draw(graphics, player.id(), player.name(), x + 2, y + 1, 16);
         graphics.fill(x + 14, y + 13, x + 19, y + 18, color);
         graphics.fill(x + 15, y + 14, x + 18, y + 17,
                 player.online() ? ONLINE : SecurityGui.color(style, PaletteColor.MUTED_TEXT_COLOR));
@@ -47,8 +47,7 @@ final class PlayerRowButton extends Button {
         SecurityGui.text(graphics, font, font.plainSubstrByWidth(player.name(), space), x + TEXT_LEFT, y + 1, color);
         var access = SecurityScreenText.accessSummary(player, space, font::width);
         SecurityGui.text(graphics, font, font.plainSubstrByWidth(access.getString(), space), x + TEXT_LEFT, y + 10,
-                player.trusted() && !selected ? SecurityGui.color(style, PaletteColor.TEXTFIELD_TEXT)
-                        : selected ? SecurityGui.secondaryColor(style)
-                        : SecurityGui.color(style, PaletteColor.TEXTFIELD_PLACEHOLDER));
+                player.trusted() || selected ? SecurityGui.secondaryColor(style)
+                        : SecurityGui.color(style, PaletteColor.MUTED_TEXT_COLOR));
     }
 }

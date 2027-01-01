@@ -12,9 +12,9 @@ import appeng.parts.automation.EnergyLevelEmitterPart;
 import dev.ae2security.MESecurity;
 import dev.ae2security.security.EmitterTrigger;
 import dev.ae2security.security.SecurityAlarm;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -80,20 +80,20 @@ public final class SecurityEmitterPart extends AbstractLevelEmitterPart {
     }
 
     @Override
-    public boolean onUseWithoutItem(Player player, Vec3 pos) {
+    public boolean onPartActivate(Player player, InteractionHand hand, Vec3 pos) {
         if (!isClientSide()) MenuOpener.open(MESecurity.EMITTER_MENU.get(), player, MenuLocators.forPart(this));
         return true;
     }
 
     @Override
-    public void readFromNBT(CompoundTag data, HolderLookup.Provider registries) {
-        super.readFromNBT(data, registries);
+    public void readFromNBT(CompoundTag data) {
+        super.readFromNBT(data);
         trigger = EmitterTrigger.byId(data.getString(TRIGGER_TAG));
     }
 
     @Override
-    public void writeToNBT(CompoundTag data, HolderLookup.Provider registries) {
-        super.writeToNBT(data, registries);
+    public void writeToNBT(CompoundTag data) {
+        super.writeToNBT(data);
         if (trigger != EmitterTrigger.DEFAULT) data.putString(TRIGGER_TAG, trigger.id());
     }
 

@@ -10,7 +10,6 @@ import appeng.crafting.inv.ListCraftingInventory;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
 import com.llamalad7.mixinextras.injector.wrapoperation.*;
 import dev.ae2security.security.*;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
@@ -70,7 +69,7 @@ public abstract class CraftingCpuLogicMixin {
     }
 
     @Inject(method = "writeToNBT", at = @At("TAIL"))
-    private void ae2security$saveClaim(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
+    private void ae2security$saveClaim(CompoundTag tag, CallbackInfo ci) {
         tag.remove("ae2security:outputClaim");
         if (ae2security$player == null) return;
         var claim = new CompoundTag();
@@ -81,12 +80,12 @@ public abstract class CraftingCpuLogicMixin {
     }
 
     @Inject(method = "readFromNBT", at = @At("HEAD"))
-    private void ae2security$resetClaim(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
+    private void ae2security$resetClaim(CompoundTag tag, CallbackInfo ci) {
         ae2security$clearClaim();
     }
 
     @Inject(method = "readFromNBT", at = @At("TAIL"))
-    private void ae2security$loadClaim(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
+    private void ae2security$loadClaim(CompoundTag tag, CallbackInfo ci) {
         var claim = tag.getCompound("ae2security:outputClaim");
         var link = getLastLink();
         if (link != null && claim.hasUUID("player") && claim.hasUUID("terminal") && claim.hasUUID("job")

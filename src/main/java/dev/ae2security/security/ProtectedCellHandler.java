@@ -5,12 +5,13 @@ import java.util.function.IntPredicate;
 import appeng.blockentity.AEBaseInvBlockEntity;
 import appeng.blockentity.qnb.QuantumBridgeBlockEntity;
 import appeng.blockentity.storage.DriveBlockEntity;
-import appeng.blockentity.storage.MEChestBlockEntity;
+import appeng.blockentity.storage.ChestBlockEntity;
 import appeng.blockentity.storage.IOPortBlockEntity;
 import appeng.blockentity.spatial.SpatialIOPortBlockEntity;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.items.IItemHandler;
 
 /** Guards the original exposed slot mapping, even when another mod caches a public handler. */
 public final class ProtectedCellHandler implements IItemHandler {
@@ -31,10 +32,16 @@ public final class ProtectedCellHandler implements IItemHandler {
     public IItemHandler delegate() { return delegate; }
     public IntPredicate cellSlot() { return cellSlot; }
 
+    /** The wrapped handler is resolved only when it is first used, like the AE2 handler it guards. */
+    public static LazyOptional<IItemHandler> wrap(AEBaseInvBlockEntity host, Direction side,
+            LazyOptional<IItemHandler> exposed) {
+        return LazyOptional.of(() -> wrap(host, side, exposed.orElse(null)));
+    }
+
     public static IItemHandler wrap(AEBaseInvBlockEntity host, Direction side, IItemHandler handler) {
         // Add-on hosts are wrapped only when they extend one of these AE2 classes and inherit its slot layout.
         if (handler == null || !SecurityHardware.gridHost(host)) return handler;
-        if (host instanceof MEChestBlockEntity chest) {
+        if (host instanceof ChestBlockEntity chest) {
             // Unsided access combines input slot 0 and cell slot 1. The front exposes only the cell.
             return new ProtectedCellHandler(host, handler, side == null ? slot -> slot == 1
                     : side == chest.getFront() ? slot -> true : slot -> false);

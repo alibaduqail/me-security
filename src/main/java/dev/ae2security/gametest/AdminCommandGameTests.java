@@ -25,9 +25,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.server.players.ServerOpListEntry;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** The /mesecurity recovery commands and the ownerless-placement fallback. */
 @GameTestHolder(MESecurity.ID)
@@ -37,7 +37,7 @@ public final class AdminCommandGameTests {
 
     private AdminCommandGameTests() {}
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void setOwnerMovesAccessToTheNewOwner(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(ORIGIN);
@@ -54,37 +54,37 @@ public final class AdminCommandGameTests {
         helper.runAfterDelay(5, () -> {
             data.update(id, data.policy(id).trust(oldOwner.getUUID(), trusted, Permission.EXTRACT.bit()));
             var security = security(terminal);
-            helper.assertValueEqual(AccessDecision.ALLOW, security.check(oldOwner.getUUID(), Permission.BUILD, true),
+            Checks.assertValueEqual(AccessDecision.ALLOW, security.check(oldOwner.getUUID(), Permission.BUILD, true),
                     "precondition: the placer owns the terminal");
-            helper.assertValueEqual(AccessDecision.DENIED, security.check(newOwner.getUUID(), Permission.VIEW, false),
+            Checks.assertValueEqual(AccessDecision.DENIED, security.check(newOwner.getUUID(), Permission.VIEW, false),
                     "precondition: the new owner has no access yet");
 
-            helper.assertValueEqual(1, run(level, admin(level), "mesecurity info " + id), "info by UUID works");
-            helper.assertValueEqual(0, run(level, admin(level), "mesecurity setowner " + id + " NoSuchPlayerHere"),
+            Checks.assertValueEqual(1, run(level, admin(level), "mesecurity info " + id), "info by UUID works");
+            Checks.assertValueEqual(0, run(level, admin(level), "mesecurity setowner " + id + " NoSuchPlayerHere"),
                     "an unknown player is rejected");
-            helper.assertValueEqual(newOwner.getUUID().equals(data.policy(id).owner()), false,
+            Checks.assertValueEqual(newOwner.getUUID().equals(data.policy(id).owner()), false,
                     "a rejected command changes nothing");
-            helper.assertValueEqual(1, run(level, admin(level), "mesecurity setowner " + id + " " + newName.toLowerCase(java.util.Locale.ROOT)),
+            Checks.assertValueEqual(1, run(level, admin(level), "mesecurity setowner " + id + " " + newName.toLowerCase(java.util.Locale.ROOT)),
                     "player names resolve case-insensitively from the saved directory");
 
-            helper.assertValueEqual(newOwner.getUUID(), data.policy(id).owner(), "the new owner is recorded");
-            helper.assertValueEqual(AccessDecision.DENIED, security.check(oldOwner.getUUID(), Permission.VIEW, false),
+            Checks.assertValueEqual(newOwner.getUUID(), data.policy(id).owner(), "the new owner is recorded");
+            Checks.assertValueEqual(AccessDecision.DENIED, security.check(oldOwner.getUUID(), Permission.VIEW, false),
                     "the old owner loses access");
-            helper.assertValueEqual(AccessDecision.ALLOW, security.check(newOwner.getUUID(), Permission.BUILD, true),
+            Checks.assertValueEqual(AccessDecision.ALLOW, security.check(newOwner.getUUID(), Permission.BUILD, true),
                     "the new owner gains full access");
-            helper.assertValueEqual(AccessDecision.ALLOW, security.check(trusted, Permission.EXTRACT, false),
+            Checks.assertValueEqual(AccessDecision.ALLOW, security.check(trusted, Permission.EXTRACT, false),
                     "trusted entries remain after the transfer");
-            helper.assertValueEqual(0, run(level, admin(level), "mesecurity setowner " + id + " " + newName),
+            Checks.assertValueEqual(0, run(level, admin(level), "mesecurity setowner " + id + " " + newName),
                     "making the current owner the owner again is rejected");
-            helper.assertValueEqual(-1, run(level, admin(level).withPermission(1), "mesecurity setowner " + id
+            Checks.assertValueEqual(-1, run(level, admin(level).withPermission(1), "mesecurity setowner " + id
                     + " AdminOldOwner"), "the command needs permission level 2");
-            helper.assertValueEqual(newOwner.getUUID(), data.policy(id).owner(), "no change without permission");
+            Checks.assertValueEqual(newOwner.getUUID(), data.policy(id).owner(), "no change without permission");
             cleanUp(level, position, terminal);
             helper.succeed();
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void retireMakesTheNetworkPublic(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(ORIGIN);
@@ -95,22 +95,22 @@ public final class AdminCommandGameTests {
         helper.runAfterDelay(5, () -> {
             var security = security(terminal);
             var data = SecuritySavedData.get(level.getServer());
-            helper.assertValueEqual(AccessDecision.DENIED, security.check(guest, Permission.VIEW, false),
+            Checks.assertValueEqual(AccessDecision.DENIED, security.check(guest, Permission.VIEW, false),
                     "precondition: the network is private");
 
-            helper.assertValueEqual(1, run(level, admin(level), "mesecurity retire " + id), "retire succeeds");
+            Checks.assertValueEqual(1, run(level, admin(level), "mesecurity retire " + id), "retire succeeds");
             helper.assertTrue(data.retired(id) && data.policy(id) == null, "the identity is tombstoned");
-            helper.assertValueEqual(AccessDecision.ALLOW, security.check(guest, Permission.EXTRACT, false),
+            Checks.assertValueEqual(AccessDecision.ALLOW, security.check(guest, Permission.EXTRACT, false),
                     "the network is unprotected");
             helper.assertTrue(security.terminalIds().isEmpty(), "a retired identity governs nothing");
-            helper.assertValueEqual(0, run(level, admin(level), "mesecurity retire " + id),
+            Checks.assertValueEqual(0, run(level, admin(level), "mesecurity retire " + id),
                     "retiring twice is reported, not repeated");
             cleanUp(level, position, terminal);
             helper.succeed();
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void bypassLetsAnOperatorThroughUntilToggledOff(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(ORIGIN);
@@ -123,17 +123,17 @@ public final class AdminCommandGameTests {
             var players = level.getServer().getPlayerList();
             var profile = operator.getGameProfile();
             try {
-                helper.assertValueEqual(AccessDecision.DENIED,
+                Checks.assertValueEqual(AccessDecision.DENIED,
                         SecurityAccess.check(grid, operator, Permission.BUILD, false), "precondition: not trusted");
                 helper.assertFalse(SecurityBreak.allowBlockBreak(host, operator), "precondition: owner-only removal");
 
                 op(players, profile);
-                helper.assertValueEqual(1, run(level, admin(level).withEntity(operator), "mesecurity bypass"),
+                Checks.assertValueEqual(1, run(level, admin(level).withEntity(operator), "mesecurity bypass"),
                         "bypass toggles on");
                 helper.assertTrue(SecurityAccess.bypassing(operator), "the operator is bypassing");
-                helper.assertValueEqual(AccessDecision.ALLOW,
+                Checks.assertValueEqual(AccessDecision.ALLOW,
                         SecurityAccess.check(grid, operator, Permission.BUILD, false), "bypass passes Build");
-                helper.assertValueEqual(AccessDecision.ALLOW,
+                Checks.assertValueEqual(AccessDecision.ALLOW,
                         SecurityAccess.check(grid, operator, Permission.EXTRACT, false), "bypass passes Extract");
                 helper.assertTrue(SecurityBreak.allowBlockBreak(host, operator),
                         "bypass may remove the Security Terminal");
@@ -141,20 +141,20 @@ public final class AdminCommandGameTests {
                 helper.assertFalse(SecuritySavedData.get(level.getServer()).policy(terminal.terminalId())
                         .isOwner(operator.getUUID()), "bypass does not make the operator the owner");
 
-                helper.assertValueEqual(1, run(level, admin(level).withEntity(operator), "mesecurity bypass"),
+                Checks.assertValueEqual(1, run(level, admin(level).withEntity(operator), "mesecurity bypass"),
                         "bypass toggles off");
-                helper.assertValueEqual(AccessDecision.DENIED,
+                Checks.assertValueEqual(AccessDecision.DENIED,
                         SecurityAccess.check(grid, operator, Permission.BUILD, false), "protection applies again");
                 helper.assertFalse(SecurityBreak.allowBlockBreak(host, operator), "owner-only removal applies again");
-                helper.assertValueEqual(0, run(level, admin(level), "mesecurity bypass"),
+                Checks.assertValueEqual(0, run(level, admin(level), "mesecurity bypass"),
                         "bypass needs a player as its source");
 
                 // De-opping ends a bypass that is still switched on.
-                helper.assertValueEqual(1, run(level, admin(level).withEntity(operator), "mesecurity bypass"),
+                Checks.assertValueEqual(1, run(level, admin(level).withEntity(operator), "mesecurity bypass"),
                         "bypass toggles on again");
                 helper.assertTrue(SecurityAccess.bypassing(operator), "the opped operator bypasses again");
                 players.deop(profile);
-                helper.assertValueEqual(AccessDecision.DENIED,
+                Checks.assertValueEqual(AccessDecision.DENIED,
                         SecurityAccess.check(grid, operator, Permission.BUILD, false),
                         "a de-opped player no longer bypasses");
                 helper.assertFalse(SecurityAccess.bypassing(operator), "the bypass is gone");
@@ -170,7 +170,7 @@ public final class AdminCommandGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void ownerlessFreshPlacementProtectsNothing(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(ORIGIN);
@@ -185,7 +185,7 @@ public final class AdminCommandGameTests {
             helper.assertTrue(data.retired(id) && data.policy(id) == null, "the ownerless identity is retired");
             var security = cable.getGridNode().getGrid().getService(ISecurityGrid.class);
             helper.assertTrue(security.terminalIds().isEmpty(), "the network is public, not unresolved");
-            helper.assertValueEqual(AccessDecision.ALLOW, security.check(UUID.randomUUID(), Permission.VIEW, false),
+            Checks.assertValueEqual(AccessDecision.ALLOW, security.check(UUID.randomUUID(), Permission.VIEW, false),
                     "everyone keeps access");
             cleanUp(level, position, (SecurityTerminalPart) terminal);
             helper.succeed();
@@ -217,10 +217,10 @@ public final class AdminCommandGameTests {
         var cable = PartHelper.setPart(level, position, null, owner, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
         if (cable == null) throw new IllegalStateException("Could not place GameTest cable");
         var part = PartHelper.setPart(level, position, Direction.NORTH, owner, MESecurity.TERMINAL_ITEM.get());
-        if (!(part instanceof SecurityTerminalPart terminal)) {
+        if (part == null) {
             throw new IllegalStateException("Could not place GameTest terminal");
         }
-        return terminal;
+        return part;
     }
 
     private static ISecurityGrid security(IPart part) {

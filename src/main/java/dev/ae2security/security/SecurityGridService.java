@@ -1,7 +1,7 @@
 package dev.ae2security.security;
 
 import java.util.*;
-import appeng.api.AECapabilities;
+import appeng.capabilities.Capabilities;
 import appeng.api.networking.*;
 import appeng.api.networking.storage.IStorageService;
 import appeng.me.InWorldGridNode;
@@ -247,8 +247,8 @@ public final class SecurityGridService implements ISecurityGrid, IGridServicePro
         if (chunk == null) return false;
         for (var entry : chunk.getBlockEntities().entrySet()) {
             var blockEntity = entry.getValue();
-            if (blockEntity instanceof IInWorldGridNodeHost || level.getCapability(AECapabilities.IN_WORLD_GRID_NODE_HOST,
-                    entry.getKey(), blockEntity.getBlockState(), blockEntity, null) != null) return false;
+            if (blockEntity instanceof IInWorldGridNodeHost || blockEntity.getCapability(
+                    Capabilities.IN_WORLD_GRID_NODE_HOST).isPresent()) return false;
         }
         return true;
     }

@@ -14,12 +14,14 @@ import appeng.me.cluster.IAECluster;
 import appeng.me.cluster.IAEMultiBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import dev.ae2security.support.BootstrapMinecraft;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.junit.jupiter.api.Test;
 
 /** Membership of a multiblock covers every member and costs one walk of the cluster, whatever its size. */
+@BootstrapMinecraft
 class SecurityHardwareTest {
     /** Larger than a crafting CPU players usually build, and enough to overflow the stack if walked recursively. */
     private static final int MEMBERS = 4096;

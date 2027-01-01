@@ -13,7 +13,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /** No item slots: all access editing is validated against the live server block and policy revision. */
 public final class SecurityMenu extends AbstractContainerMenu {
@@ -105,7 +104,7 @@ public final class SecurityMenu extends AbstractContainerMenu {
         String status = grid == null ? "disconnected" : grid.getService(ISecurityGrid.class).terminalIds().size() > 1 ? "conflict" : "protected";
         sendDenials(serverPlayer, data.denials(terminalId));
         if (policy.revision() == sentRevision && data.directoryRevision() == sentDirectoryRevision && status.equals(sentStatus)) return;
-        PacketDistributor.sendToPlayer(serverPlayer, new PolicySnapshot(containerId, policy.owner(), data.name(policy.owner()),
+        SecurityPayloads.sendToPlayer(serverPlayer, new PolicySnapshot(containerId, policy.owner(), data.name(policy.owner()),
                 policy.revision(), status, data.directoryRevision(), !policy.trusted().isEmpty()));
         sentRevision = policy.revision();
         sentDirectoryRevision = data.directoryRevision();
@@ -115,7 +114,7 @@ public final class SecurityMenu extends AbstractContainerMenu {
     private void sendDenials(ServerPlayer player, List<SecuritySavedData.Denial> current) {
         if (current == sentDenials) return;
         long now = System.currentTimeMillis();
-        PacketDistributor.sendToPlayer(player, new DenialLog(containerId, current.stream()
+        SecurityPayloads.sendToPlayer(player, new DenialLog(containerId, current.stream()
                 .map(denial -> new DenialLog.Entry(denial.player(), denial.name(), denial.permission(), denial.count(),
                         Math.max(0, now - denial.lastMillis()))).toList()));
         sentDenials = current;
@@ -127,7 +126,7 @@ public final class SecurityMenu extends AbstractContainerMenu {
         if (request.page() < 0 || request.query().length() > 64) return;
         long now = System.nanoTime();
         if (lastSearchAt != 0 && now - lastSearchAt < 100_000_000L) {
-            PacketDistributor.sendToPlayer(serverPlayer, new PlayerSearchResult(containerId,
+            SecurityPayloads.sendToPlayer(serverPlayer, new PlayerSearchResult(containerId,
                     request.sequence(), request.page(), 0, true, List.of()));
             return;
         }
@@ -137,11 +136,11 @@ public final class SecurityMenu extends AbstractContainerMenu {
         if (policy == null) return;
         var online = new HashSet<UUID>();
         for (var present : serverPlayer.server.getPlayerList().getPlayers()) online.add(present.getUUID());
-        PacketDistributor.sendToPlayer(serverPlayer, data.searchPlayers(request, policy, online));
+        SecurityPayloads.sendToPlayer(serverPlayer, data.searchPlayers(request, policy, online));
     }
 
     private void acknowledge(ServerPlayer player, EditPolicy edit, PolicyEditResult.Result result) {
-        PacketDistributor.sendToPlayer(player, new PolicyEditResult(containerId, edit.requestId(), result));
+        SecurityPayloads.sendToPlayer(player, new PolicyEditResult(containerId, edit.requestId(), result));
     }
 
     /** Refills one edit per interval up to the burst. Never true for a person clicking, however fast. */

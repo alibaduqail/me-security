@@ -173,7 +173,7 @@ class PlayerListStateTest {
         policyChanged(policy.trust(owner, target, Permission.VIEW.bit()));
 
         assertEquals(1, sent.size());
-        assertEquals(target, state.players().getFirst().id());
+        assertEquals(target, state.players().get(0).id());
         assertTrue(state.selection().trusted());
         assertEquals(Update.REFRESHED, lastUpdate);
     }
@@ -193,7 +193,7 @@ class PlayerListStateTest {
         assertNull(state.selection());
         settle();
         assertEquals(0, state.page());
-        assertEquals("p3", sent.getLast().query());
+        assertEquals("p3", sent.get(sent.size() - 1).query());
         assertEquals(6, state.players().size());
         assertEquals(1, state.lastPage());
     }

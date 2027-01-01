@@ -12,7 +12,6 @@ import com.mojang.logging.LogUtils;
 import dev.ae2security.network.PlayerSearchRequest;
 import dev.ae2security.network.PlayerSearchResult;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceKey;
@@ -92,19 +91,19 @@ public final class SecuritySavedData extends SavedData {
     private long footprintRevision;
 
     public static SecuritySavedData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(
-                factory(() -> server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(NAME + ".dat")), NAME);
+        return server.overworld().getDataStorage().computeIfAbsent(SecuritySavedData::load,
+                empty(() -> server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(NAME + ".dat")), NAME);
     }
 
     /**
-     * The constructor half only runs when nothing was loaded. If the file is nevertheless on disk, the
+     * Only runs when nothing was loaded. If the file is nevertheless on disk, the
      * read failed below {@link #load} (a truncated or non-NBT file) and starting empty would lose it.
      */
-    static Factory<SecuritySavedData> factory(Supplier<Path> file) {
-        return new Factory<>(() -> {
+    static Supplier<SecuritySavedData> empty(Supplier<Path> file) {
+        return () -> {
             if (Files.exists(file.get())) throw new CorruptDataError("the file exists but is not readable NBT", null);
             return new SecuritySavedData();
-        }, SecuritySavedData::load);
+        };
     }
 
     public SecurityPolicy policy(UUID terminal) { return policies.get(terminal); }
@@ -167,8 +166,8 @@ public final class SecuritySavedData extends SavedData {
             }
             break;
         }
-        entries.addFirst(new Denial(player, name, permission, count, now));
-        if (entries.size() > MAX_DENIALS) entries.removeLast();
+        entries.add(0, new Denial(player, name, permission, count, now));
+        if (entries.size() > MAX_DENIALS) entries.remove(entries.size() - 1);
         denials.put(terminal, List.copyOf(entries));
         setDirty();
     }
@@ -318,7 +317,7 @@ public final class SecuritySavedData extends SavedData {
                 .map(stems -> !stems.containsKey(dimension.location())).orElse(true);
     }
 
-    public static SecuritySavedData load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static SecuritySavedData load(CompoundTag tag) {
         var data = new SecuritySavedData();
         // Malformed policy or tombstone data is a world error, never a reason to make storage public or
         // to start over empty. It must leave as an Error: see CorruptDataError.
@@ -373,7 +372,7 @@ public final class SecuritySavedData extends SavedData {
                     throw new IllegalArgumentException("missing terminal or player id");
                 }
                 data.recordCraftedOutput(row.getUUID("terminal"), row.getUUID("player"),
-                        GenericStack.readTag(registries, row.getCompound("output")));
+                        GenericStack.readTag(row.getCompound("output")));
             } catch (RuntimeException e) {
                 LOGGER.warn("Skipping an unreadable crafted-output allowance in {}: {}", FILE, e.toString());
             }
@@ -408,7 +407,7 @@ public final class SecuritySavedData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         tag.putInt("format", FORMAT);
         var entries = new ListTag();
         policies.forEach((id, policy) -> {
@@ -456,7 +455,7 @@ public final class SecuritySavedData extends SavedData {
             var row = new CompoundTag();
             row.putUUID("terminal", claim.terminal());
             row.putUUID("player", claim.player());
-            row.put("output", GenericStack.writeTag(registries, new GenericStack(claim.key(), amount)));
+            row.put("output", GenericStack.writeTag(new GenericStack(claim.key(), amount)));
             outputs.add(row);
         });
         tag.put("craftedOutputs", outputs);

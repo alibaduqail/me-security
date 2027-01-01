@@ -18,9 +18,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.TickEvent;
 import org.slf4j.Logger;
 
 /**
@@ -55,7 +55,9 @@ public final class SecurityAlarm {
     private SecurityAlarm() {}
 
     public static void register(IEventBus bus) {
-        bus.addListener((ServerTickEvent.Post event) -> tick(event.getServer()));
+        bus.addListener((TickEvent.ServerTickEvent event) -> {
+            if (event.phase == TickEvent.Phase.END) tick(event.getServer());
+        });
         bus.addListener((ServerStoppedEvent event) -> {
             LAST_REPORT.clear();
             PULSING.clear();

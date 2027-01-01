@@ -12,13 +12,13 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 /**
- * A permission row: the permission's AE2 icon in a slot, its name, and AE2's on/off switch.
- * The switch only shows what the server holds; a click asks for a change instead of flipping
+ * A permission row: the permission's AE2 icon in a slot, its name, and AE2's check box.
+ * The box only shows what the server holds; a click asks for a change instead of flipping
  * locally, so a slow round trip never shows a state the server has not confirmed.
  */
 final class PermissionSwitch extends AECheckbox {
     static final int HEIGHT = 18;
-    private static final int SWITCH_WIDTH = 22;
+    private static final int SWITCH_WIDTH = 14;
 
     private final ScreenStyle style;
     private final Icon icon;
@@ -76,6 +76,6 @@ final class PermissionSwitch extends AECheckbox {
 
         String image = on ? (hovered ? "switchOnHover" : "switchOn") : (hovered ? "switchOffHover" : "switchOff");
         style.getImage(image).copy().opacity(active && (trusted || hovered) ? 1f : 0.5f)
-                .dest(x + width - SWITCH_WIDTH, y + 3).blit(graphics);
+                .dest(x + width - SWITCH_WIDTH, y + 2).blit(graphics);
     }
 }

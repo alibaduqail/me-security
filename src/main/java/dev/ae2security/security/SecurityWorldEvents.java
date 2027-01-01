@@ -9,7 +9,7 @@ import appeng.api.networking.events.GridSpatialEvent;
 import appeng.me.helpers.IGridConnectedBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.neoforged.neoforge.event.entity.living.LivingDestroyBlockEvent;
+import net.minecraftforge.event.entity.living.LivingDestroyBlockEvent;
 
 /** Vetoes world-driven mutations that have no acting player: mob griefing and Spatial IO. */
 public final class SecurityWorldEvents {

@@ -1,5 +1,6 @@
 package dev.ae2security.security;
 
+import dev.ae2security.support.BootstrapMinecraft;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
@@ -10,7 +11,11 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@BootstrapMinecraft
 class MenuAccessTest {
+    private static final Set<String> AE2WTLIB_MENUS = Set.of("ae2:wireless_crafting_terminal",
+            "ae2:wireless_pattern_encoding_terminal", "ae2:wireless_pattern_access_terminal", "ae2:magnet", "ae2:trash");
+
     @Test void relevantPermissionsPerMenuKind() {
         int view = Permission.VIEW.bit(), insert = Permission.INSERT.bit(), extract = Permission.EXTRACT.bit();
         int craft = Permission.CRAFT.bit(), build = Permission.BUILD.bit();
@@ -87,19 +92,21 @@ class MenuAccessTest {
                 } else {
                     id = value.getAsString();
                 }
-                assertTrue(id.startsWith("ae2:") || id.startsWith("ae2wtlib:") || id.startsWith("ae2security:"), id);
-                // ae2 and this mod are always present; any other mod must be an optional entry or the whole tag fails to load.
-                assertEquals(!id.startsWith("ae2wtlib:"), value.isJsonPrimitive(), id + " optionality");
+                assertTrue(id.startsWith("ae2:") || id.startsWith("ae2security:"), id);
+                // ae2 and this mod are always present; any other mod must be an optional entry or the whole tag fails
+                // to load. On this version AE2 registers AE2 Wireless Terminals' menus under its own namespace.
+                assertEquals(!AE2WTLIB_MENUS.contains(id), value.isJsonPrimitive(), id + " optionality");
                 assertTrue(seen.add(id), id + " is classified twice");
                 entries++;
             }
         }
-        // 36 of AE2's 40 menu types (the four crafting screens are matched in code), five ae2wtlib menus
+        // 35 of AE2's 39 menu types (the four crafting screens are matched in code), five ae2wtlib menus
         // and the Security Emitter's settings.
-        assertEquals(42, entries);
+        assertEquals(41, entries);
+        assertTrue(seen.containsAll(AE2WTLIB_MENUS), "a missing one would fall back to Build");
         assertTrue(seen.contains("ae2security:security_emitter"), "only the owner configures a Security Emitter");
         assertTrue(seen.containsAll(Set.of("ae2:pattern_provider", "ae2:patternterm", "ae2:patternaccessterminal",
-                "ae2wtlib:wireless_pattern_encoding_terminal", "ae2wtlib:wireless_pattern_access_terminal")));
+                "ae2:wireless_pattern_encoding_terminal", "ae2:wireless_pattern_access_terminal")));
     }
 
     private static JsonObject read(String name) throws Exception {

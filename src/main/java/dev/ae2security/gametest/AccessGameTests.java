@@ -20,11 +20,11 @@ import appeng.api.storage.StorageCells;
 import appeng.api.storage.SupplierStorage;
 import appeng.api.util.AEColor;
 import appeng.blockentity.crafting.CraftingBlockEntity;
-import appeng.blockentity.storage.MEChestBlockEntity;
+import appeng.blockentity.storage.ChestBlockEntity;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
 import appeng.core.definitions.AEParts;
-import appeng.core.network.serverbound.ConfigButtonPacket;
+import appeng.core.sync.packets.ConfigButtonPacket;
 import appeng.items.contents.NetworkToolMenuHost;
 import appeng.menu.locator.MenuLocators;
 import appeng.menu.me.crafting.CraftingCPUMenu;
@@ -50,9 +50,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** Player and cross-network access to storage, crafting controls and status screens. */
 @GameTestHolder(MESecurity.ID)
@@ -90,7 +90,7 @@ public final class AccessGameTests {
      */
     private static StorageBusPart subnet(ServerLevel level, BlockPos target, Direction away, ServerPlayer placer) {
         var host = target.relative(away);
-        var bus = PartHelper.setPart(level, host, away.getOpposite(), placer, AEParts.STORAGE_BUS.get());
+        var bus = PartHelper.setPart(level, host, away.getOpposite(), placer, AEParts.STORAGE_BUS.asItem());
         PartHelper.setPart(level, host, null, placer, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
         level.setBlockAndUpdate(host.relative(away), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
         if (bus == null) throw new IllegalStateException("Could not place the GameTest storage bus");
@@ -119,7 +119,7 @@ public final class AccessGameTests {
     }
 
     /** A1: an Interface hands its whole network to any facing storage bus. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 200)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 200)
     public static void subnetStorageBusNeedsBuildOnProtectedInterface(GameTestHelper helper) {
         var level = helper.getLevel();
         var hub = helper.absolutePos(CENTER.west());
@@ -146,28 +146,28 @@ public final class AccessGameTests {
                 helper.assertTrue(owned.getInternalHandler() == network, "the owner's bus mounts the Interface's network");
                 helper.assertTrue(built.getInternalHandler() == network, "a Build player's bus mounts it too");
                 helper.assertTrue(foreign.getInternalHandler() != network, "an outsider's bus must not mount the protected network");
-                helper.assertValueEqual(20L, visible(owned), "the owner's subnet sees the protected stock");
-                helper.assertValueEqual(0L, visible(foreign), "an outsider's subnet sees nothing");
-                helper.assertValueEqual(1L, storage(owned).extract(DIAMOND, 1, Actionable.SIMULATE, IActionSource.ofMachine(owned)),
+                Checks.assertValueEqual(20L, visible(owned), "the owner's subnet sees the protected stock");
+                Checks.assertValueEqual(0L, visible(foreign), "an outsider's subnet sees nothing");
+                Checks.assertValueEqual(1L, storage(owned).extract(DIAMOND, 1, Actionable.SIMULATE, IActionSource.ofMachine(owned)),
                         "the owner's subnet machines may extract");
-                helper.assertValueEqual(0L, storage(foreign).extract(DIAMOND, 1, Actionable.MODULATE, IActionSource.ofMachine(foreign)),
+                Checks.assertValueEqual(0L, storage(foreign).extract(DIAMOND, 1, Actionable.MODULATE, IActionSource.ofMachine(foreign)),
                         "the outsider's subnet machines extract nothing");
 
                 // The live rule also covers a mount that predates protection or a revocation.
-                helper.assertValueEqual(0L, network.extract(DIAMOND, 1, Actionable.MODULATE, IActionSource.ofMachine(foreign)),
+                Checks.assertValueEqual(0L, network.extract(DIAMOND, 1, Actionable.MODULATE, IActionSource.ofMachine(foreign)),
                         "a machine placed by an outsider on another grid cannot extract");
-                helper.assertValueEqual(0L, network.insert(DIAMOND, 1, Actionable.MODULATE, IActionSource.ofMachine(foreign)),
+                Checks.assertValueEqual(0L, network.insert(DIAMOND, 1, Actionable.MODULATE, IActionSource.ofMachine(foreign)),
                         "nor insert");
-                helper.assertValueEqual(1L, network.extract(DIAMOND, 1, Actionable.SIMULATE, IActionSource.ofMachine(built)),
+                Checks.assertValueEqual(1L, network.extract(DIAMOND, 1, Actionable.SIMULATE, IActionSource.ofMachine(built)),
                         "a Build player's machine may reach in");
-                helper.assertValueEqual(1L, network.extract(DIAMOND, 1, Actionable.SIMULATE, IActionSource.ofMachine(terminal)),
+                Checks.assertValueEqual(1L, network.extract(DIAMOND, 1, Actionable.SIMULATE, IActionSource.ofMachine(terminal)),
                         "machines on the protected grid itself are unrestricted");
-                helper.assertValueEqual(1L, network.extract(DIAMOND, 1, Actionable.SIMULATE, IActionSource.empty()),
+                Checks.assertValueEqual(1L, network.extract(DIAMOND, 1, Actionable.SIMULATE, IActionSource.empty()),
                         "sources without a machine keep AE2's behavior");
                 trust(level, terminal, owner, builder, 0);
-                helper.assertValueEqual(0L, storage(built).extract(DIAMOND, 1, Actionable.MODULATE, IActionSource.ofMachine(built)),
+                Checks.assertValueEqual(0L, storage(built).extract(DIAMOND, 1, Actionable.MODULATE, IActionSource.ofMachine(built)),
                         "revoking Build stops an already mounted subnet immediately");
-                helper.assertValueEqual(20L, stock.amount(DIAMOND), "denied transfers move nothing");
+                Checks.assertValueEqual(20L, stock.amount(DIAMOND), "denied transfers move nothing");
 
                 for (var away : new Direction[] {Direction.EAST, Direction.UP, Direction.SOUTH}) clear(level, face, away);
                 level.setBlockAndUpdate(face, Blocks.AIR.defaultBlockState());
@@ -178,14 +178,14 @@ public final class AccessGameTests {
     }
 
     /** A1: an ME Chest's cell never passes through network storage, so only the mount rule protects it. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 200)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 200)
     public static void subnetStorageBusNeedsBuildOnProtectedChest(GameTestHelper helper) {
         var level = helper.getLevel();
         var chestPos = helper.absolutePos(CENTER);
         var owner = player(level, "ChestSubnetOwner", chestPos);
         var outsider = player(level, "ChestSubnetOutsider", chestPos);
-        level.setBlockAndUpdate(chestPos, AEBlocks.ME_CHEST.block().defaultBlockState());
-        var chest = (MEChestBlockEntity) level.getBlockEntity(chestPos);
+        level.setBlockAndUpdate(chestPos, AEBlocks.CHEST.block().defaultBlockState());
+        var chest = (ChestBlockEntity) level.getBlockEntity(chestPos);
         var terminal = terminal(level, chestPos.below(), Direction.NORTH, owner);
         // The chest offers no ME storage on its front, so use the two faces across its other horizontal axis.
         var first = chest.getFront().getAxis() == Direction.Axis.X ? Direction.SOUTH : Direction.EAST;
@@ -198,9 +198,9 @@ public final class AccessGameTests {
             helper.runAfterDelay(100, () -> {
                 helper.assertTrue(owned.getInternalHandler() instanceof SupplierStorage, "the owner's bus mounts the chest's cell");
                 helper.assertFalse(foreign.getInternalHandler() instanceof SupplierStorage, "an outsider's bus must not mount the cell");
-                helper.assertValueEqual(12L, visible(owned), "the owner's subnet sees the cell contents");
-                helper.assertValueEqual(0L, visible(foreign), "an outsider's subnet sees nothing");
-                helper.assertValueEqual(0L, storage(foreign).extract(DIAMOND, 1, Actionable.MODULATE, IActionSource.ofMachine(foreign)),
+                Checks.assertValueEqual(12L, visible(owned), "the owner's subnet sees the cell contents");
+                Checks.assertValueEqual(0L, visible(foreign), "an outsider's subnet sees nothing");
+                Checks.assertValueEqual(0L, storage(foreign).extract(DIAMOND, 1, Actionable.MODULATE, IActionSource.ofMachine(foreign)),
                         "and extracts nothing");
                 clear(level, chestPos, first);
                 clear(level, chestPos, first.getOpposite());
@@ -213,7 +213,7 @@ public final class AccessGameTests {
     }
 
     /** A2: the CPU screen opens with View, but its scheduling mode is hardware configuration. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void cpuSchedulingModeRequiresBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var hub = helper.absolutePos(CENTER);
@@ -231,11 +231,11 @@ public final class AccessGameTests {
             try {
                 viewer.containerMenu = new CraftingCPUMenu(CraftingCPUMenu.TYPE, 7, viewer.getInventory(), cpu);
                 helper.assertTrue(viewer.containerMenu.stillValid(viewer), "trust alone still opens the CPU status screen");
-                packet.handleOnServer(viewer);
+                packet.serverPacketData(viewer);
                 helper.assertTrue(cpu.getCluster().getSelectionMode() == CpuSelectionMode.ANY,
                         "a View-only player cannot change the scheduling mode");
                 builder.containerMenu = new CraftingCPUMenu(CraftingCPUMenu.TYPE, 8, builder.getInventory(), cpu);
-                packet.handleOnServer(builder);
+                packet.serverPacketData(builder);
                 helper.assertTrue(cpu.getCluster().getSelectionMode() != CpuSelectionMode.ANY,
                         "a Build player can change the scheduling mode");
             } finally {
@@ -251,14 +251,14 @@ public final class AccessGameTests {
     }
 
     /** A6(a): a product consumed by the player's own later job is no longer collectible. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void ownCraftingIngredientsSpendAllowance(GameTestHelper helper) {
         var level = helper.getLevel();
         var hub = helper.absolutePos(CENTER);
         var owner = player(level, "IngredientOwner", hub);
         var crafter = player(level, "IngredientCrafter", hub);
         var terminal = terminal(level, hub, Direction.NORTH, owner);
-        var storageTerminal = PartHelper.setPart(level, hub, Direction.SOUTH, owner, AEParts.TERMINAL.get());
+        var storageTerminal = PartHelper.setPart(level, hub, Direction.SOUTH, owner, AEParts.TERMINAL.asItem());
         helper.runAfterDelay(20, () -> {
             trust(level, terminal, owner, crafter, Permission.CRAFT.bit() | Permission.COLLECT.bit());
             var data = SecuritySavedData.get(level.getServer());
@@ -272,30 +272,30 @@ public final class AccessGameTests {
             var job = CraftingActionSource.approved(normal, grid);
 
             data.recordCraftedOutput(id, crafter.getUUID(), new GenericStack(DIAMOND, 4));
-            helper.assertValueEqual(3L, network.extract(DIAMOND, 3, Actionable.SIMULATE, job), "ingredient simulation");
-            helper.assertValueEqual(4L, data.craftedAmount(id, crafter.getUUID(), DIAMOND), "simulation spends nothing");
-            helper.assertValueEqual(3L, network.extract(DIAMOND, 3, Actionable.MODULATE, job), "the job takes its ingredients");
-            helper.assertValueEqual(1L, data.craftedAmount(id, crafter.getUUID(), DIAMOND),
+            Checks.assertValueEqual(3L, network.extract(DIAMOND, 3, Actionable.SIMULATE, job), "ingredient simulation");
+            Checks.assertValueEqual(4L, data.craftedAmount(id, crafter.getUUID(), DIAMOND), "simulation spends nothing");
+            Checks.assertValueEqual(3L, network.extract(DIAMOND, 3, Actionable.MODULATE, job), "the job takes its ingredients");
+            Checks.assertValueEqual(1L, data.craftedAmount(id, crafter.getUUID(), DIAMOND),
                     "ingredients taken by the player's own job spend the allowance");
-            helper.assertValueEqual(1L, network.extract(DIAMOND, 64, Actionable.MODULATE, normal), "only the remainder is collectible");
-            helper.assertValueEqual(5L, network.extract(DIAMOND, 5, Actionable.MODULATE, job),
+            Checks.assertValueEqual(1L, network.extract(DIAMOND, 64, Actionable.MODULATE, normal), "only the remainder is collectible");
+            Checks.assertValueEqual(5L, network.extract(DIAMOND, 5, Actionable.MODULATE, job),
                     "ingredient extraction itself is never limited by the allowance");
-            helper.assertValueEqual(0L, data.craftedAmount(id, crafter.getUUID(), DIAMOND), "and never drives it below zero");
+            Checks.assertValueEqual(0L, data.craftedAmount(id, crafter.getUUID(), DIAMOND), "and never drives it below zero");
 
             // A menu never forwards the internal source, and still charges a nested network extraction once.
             data.recordCraftedOutput(id, crafter.getUUID(), new GenericStack(DIAMOND, 4));
             var menuStorage = new PlayerMenuStorage(storageTerminal.getInventory(), storageTerminal, crafter);
-            helper.assertValueEqual(1L, menuStorage.extract(DIAMOND, 1, Actionable.MODULATE, job), "menu collection");
-            helper.assertValueEqual(3L, data.craftedAmount(id, crafter.getUUID(), DIAMOND), "menu collection is charged once");
-            helper.assertValueEqual(3L, menuStorage.extract(DIAMOND, 64, Actionable.MODULATE, normal), "menu collection stays capped");
-            helper.assertValueEqual(7L, stock.amount(DIAMOND), "exactly the granted amounts left the network");
+            Checks.assertValueEqual(1L, menuStorage.extract(DIAMOND, 1, Actionable.MODULATE, job), "menu collection");
+            Checks.assertValueEqual(3L, data.craftedAmount(id, crafter.getUUID(), DIAMOND), "menu collection is charged once");
+            Checks.assertValueEqual(3L, menuStorage.extract(DIAMOND, 64, Actionable.MODULATE, normal), "menu collection stays capped");
+            Checks.assertValueEqual(7L, stock.amount(DIAMOND), "exactly the granted amounts left the network");
             level.setBlockAndUpdate(hub, Blocks.AIR.defaultBlockState());
             helper.succeed();
         });
     }
 
     /** A5 and A7: personal wireless item menus need only View; the Network Tool status screen is owner-only. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void wirelessItemMenusAndNetworkToolStatus(GameTestHelper helper) {
         var level = helper.getLevel();
         var hub = helper.absolutePos(CENTER);
@@ -304,28 +304,28 @@ public final class AccessGameTests {
         var builder = player(level, "StatusBuilder", hub);
         var outsider = player(level, "StatusOutsider", hub);
         var terminal = terminal(level, hub, Direction.NORTH, owner);
-        var storageTerminal = PartHelper.setPart(level, hub, Direction.SOUTH, owner, AEParts.TERMINAL.get());
+        var storageTerminal = PartHelper.setPart(level, hub, Direction.SOUTH, owner, AEParts.TERMINAL.asItem());
         helper.runAfterDelay(20, () -> {
             trust(level, terminal, owner, viewer, 0);
             trust(level, terminal, owner, builder, Permission.BUILD.bit());
             // Menu tags only hold registered types, so the ae2wtlib classification is live only with it installed.
-            if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
+            if (net.minecraftforge.fml.ModList.get().isLoaded("ae2wtlib")) {
                 for (var name : new String[] {"trash", "magnet", "wireless_crafting_terminal"}) {
-                    var type = ResourceLocation.fromNamespaceAndPath("ae2wtlib", name);
+                    var type = new ResourceLocation("ae2wtlib", name);
                     helper.assertTrue(SecurityAccess.opening(viewer, storageTerminal, type), name + " needs only View");
                     helper.assertFalse(SecurityAccess.opening(outsider, storageTerminal, type), name + " still needs trust");
                 }
                 for (var name : new String[] {"wireless_pattern_access_terminal", "wireless_pattern_encoding_terminal"}) {
                     helper.assertFalse(SecurityAccess.opening(builder, storageTerminal,
-                            ResourceLocation.fromNamespaceAndPath("ae2wtlib", name)), name + " stays owner-only");
+                            new ResourceLocation("ae2wtlib", name)), name + " stays owner-only");
                 }
             }
             helper.assertFalse(SecurityAccess.opening(viewer, storageTerminal,
-                    ResourceLocation.fromNamespaceAndPath("ae2wtlib", "wireless_pattern_access_terminal")),
+                    new ResourceLocation("ae2wtlib", "wireless_pattern_access_terminal")),
                     "wireless pattern management stays owner-only");
 
             var grid = terminal.getGridNode().getGrid();
-            var status = ResourceLocation.fromNamespaceAndPath("ae2", "networkstatus");
+            var status = new ResourceLocation("ae2", "networkstatus");
             for (var user : new ServerPlayer[] {owner, builder, outsider}) {
                 user.setItemInHand(InteractionHand.MAIN_HAND, AEItems.NETWORK_TOOL.stack());
             }
@@ -335,9 +335,9 @@ public final class AccessGameTests {
             helper.assertFalse(SecurityAccess.opening(builder, toolHost(builder, hub), status),
                     "network status is owner-only, as on the controller");
             helper.assertFalse(SecurityAccess.opening(outsider, toolHost(outsider, hub), status), "outsiders are refused");
-            var toolbox = new NetworkToolMenuHost<>(AEItems.NETWORK_TOOL.asItem(), outsider,
-                    MenuLocators.forHand(outsider, InteractionHand.MAIN_HAND), null);
-            helper.assertTrue(SecurityAccess.opening(outsider, toolbox, ResourceLocation.fromNamespaceAndPath("ae2", "networktool")),
+            var toolbox = new NetworkToolMenuHost(outsider, outsider.getInventory().selected,
+                    outsider.getMainHandItem(), null);
+            helper.assertTrue(SecurityAccess.opening(outsider, toolbox, new ResourceLocation("ae2", "networktool")),
                     "the tool's own toolbox is not tied to a network");
             for (var user : new ServerPlayer[] {owner, builder, outsider}) {
                 user.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -347,9 +347,9 @@ public final class AccessGameTests {
         });
     }
 
-    private static NetworkToolMenuHost<?> toolHost(ServerPlayer player, BlockPos clicked) {
-        return new NetworkToolMenuHost<>(AEItems.NETWORK_TOOL.asItem(), player,
-                MenuLocators.forHand(player, InteractionHand.MAIN_HAND), GridHelper.getNodeHost(player.level(), clicked));
+    private static NetworkToolMenuHost toolHost(ServerPlayer player, BlockPos clicked) {
+        return new NetworkToolMenuHost(player, player.getInventory().selected, player.getMainHandItem(),
+                GridHelper.getNodeHost(player.level(), clicked));
     }
 
     private static final class TestStorage implements MEStorage {

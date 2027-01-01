@@ -2,6 +2,7 @@ package dev.ae2security.client;
 
 import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.IconButton;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
@@ -22,12 +23,11 @@ final class TransferTabButton extends IconButton {
     @Override
     public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (!visible) return;
-        boolean hovered = active && isHovered();
-        int yOffset = hovered ? 1 : 0;
-        var background = hovered ? Icon.TOOLBAR_BUTTON_BACKGROUND_HOVER
-                : isFocused() ? Icon.TOOLBAR_BUTTON_BACKGROUND_FOCUS : Icon.TOOLBAR_BUTTON_BACKGROUND;
-        background.getBlitter().dest(getX() - 1, getY() + yOffset, 18, 20).zOffset(2).blit(graphics);
-        getIcon().getBlitter().opacity(active ? 1f : 0.35f)
-                .dest(getX(), getY() + 1 + yOffset).zOffset(3).blit(graphics);
+        RenderSystem.disableDepthTest();
+        RenderSystem.enableBlend();
+        if (isFocused()) graphics.renderOutline(getX() - 1, getY() - 1, width + 2, height + 2, 0xFFFFFFFF);
+        Icon.TOOLBAR_BUTTON_BACKGROUND.getBlitter().dest(getX(), getY()).blit(graphics);
+        getIcon().getBlitter().opacity(active ? 1f : 0.35f).dest(getX(), getY()).blit(graphics);
+        RenderSystem.enableDepthTest();
     }
 }

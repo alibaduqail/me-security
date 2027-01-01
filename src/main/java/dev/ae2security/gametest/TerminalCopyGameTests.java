@@ -29,9 +29,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Copying a terminal's block-entity data (WorldEdit, pick-block, structure templates, /clone) must give
@@ -45,7 +45,7 @@ public final class TerminalCopyGameTests {
 
     private TerminalCopyGameTests() {}
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void copiedTerminalReceivesItsOwnIdentity(GameTestHelper helper) {
         var level = helper.getLevel();
         var original = helper.absolutePos(ORIGINAL);
@@ -60,7 +60,7 @@ public final class TerminalCopyGameTests {
             var id = terminal.terminalId();
             data.update(id, data.policy(id).trust(owner.getUUID(), friend, Permission.EXTRACT.bit()));
             var policy = data.policy(id);
-            helper.assertValueEqual(location(level, original), data.location(id), "placement records the location");
+            Checks.assertValueEqual(location(level, original), data.location(id), "placement records the location");
 
             // The pasted cable carries the original identity as a saved grid hint, as a pasted region does.
             paste(level, original, copy);
@@ -69,34 +69,34 @@ public final class TerminalCopyGameTests {
                 var copied = (SecurityTerminalPart) PartHelper.getPart(level, copy, Direction.NORTH);
                 helper.assertTrue(copied != null, "the pasted cable bus holds a terminal");
                 var copiedId = copied.terminalId();
-                helper.assertValueEqual(id, terminal.terminalId(), "the original keeps its identity");
+                Checks.assertValueEqual(id, terminal.terminalId(), "the original keeps its identity");
                 helper.assertFalse(copiedId.equals(id), "the copy must receive its own identity");
                 var copiedPolicy = data.policy(copiedId);
                 helper.assertTrue(copiedPolicy != null, "the copy has a policy");
-                helper.assertValueEqual(policy.owner(), copiedPolicy.owner(), "the copy keeps the owner");
-                helper.assertValueEqual(policy.trusted(), copiedPolicy.trusted(), "the copy keeps the trust entries");
-                helper.assertValueEqual(0L, copiedPolicy.revision(), "the copied policy starts a new history");
-                helper.assertValueEqual(policy, data.policy(id), "the original policy is untouched");
-                helper.assertValueEqual(location(level, original), data.location(id), "the original stays canonical");
-                helper.assertValueEqual(location(level, copy), data.location(copiedId), "the copy has its own location");
+                Checks.assertValueEqual(policy.owner(), copiedPolicy.owner(), "the copy keeps the owner");
+                Checks.assertValueEqual(policy.trusted(), copiedPolicy.trusted(), "the copy keeps the trust entries");
+                Checks.assertValueEqual(0L, copiedPolicy.revision(), "the copied policy starts a new history");
+                Checks.assertValueEqual(policy, data.policy(id), "the original policy is untouched");
+                Checks.assertValueEqual(location(level, original), data.location(id), "the original stays canonical");
+                Checks.assertValueEqual(location(level, copy), data.location(copiedId), "the copy has its own location");
 
                 var copiedCable = PartHelper.getPart(level, copy.above(), null);
-                helper.assertValueEqual(Set.of(copiedId), security(copiedCable).terminalIds(),
+                Checks.assertValueEqual(Set.of(copiedId), security(copiedCable).terminalIds(),
                         "the copy's grid must be governed only by the copy's identity");
-                helper.assertValueEqual(Set.of(id), security(terminal).terminalIds(), "the original grid is unaffected");
-                helper.assertValueEqual(AccessDecision.DENIED, security(copiedCable).check(guest, Permission.VIEW, false),
+                Checks.assertValueEqual(Set.of(id), security(terminal).terminalIds(), "the original grid is unaffected");
+                Checks.assertValueEqual(AccessDecision.DENIED, security(copiedCable).check(guest, Permission.VIEW, false),
                         "the copy's grid stays private");
-                helper.assertValueEqual(AccessDecision.ALLOW,
+                Checks.assertValueEqual(AccessDecision.ALLOW,
                         security(copiedCable).check(friend, Permission.EXTRACT, false), "copied trust applies");
 
                 helper.runAfterDelay(10, () -> {
-                    helper.assertValueEqual(Set.of(copiedId), security(copiedCable).terminalIds(),
+                    Checks.assertValueEqual(Set.of(copiedId), security(copiedCable).terminalIds(),
                             "copied hints must not come back once the grid has ticked");
                     wrench(level, owner, copy);
                     helper.assertTrue(data.retired(copiedId), "removing the copy retires the copy's identity");
                     helper.assertTrue(!data.retired(id) && data.policy(id) != null,
                             "removing the copy must not retire the original identity");
-                    helper.assertValueEqual(AccessDecision.DENIED, security(terminal).check(guest, Permission.VIEW, false),
+                    Checks.assertValueEqual(AccessDecision.DENIED, security(terminal).check(guest, Permission.VIEW, false),
                             "the original network stays protected");
                     wrench(level, owner, original);
                     helper.assertTrue(data.retired(id), "removing the original retires its identity");
@@ -109,7 +109,7 @@ public final class TerminalCopyGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void movedTerminalKeepsItsIdentity(GameTestHelper helper) {
         var level = helper.getLevel();
         var original = helper.absolutePos(ORIGINAL);
@@ -128,8 +128,8 @@ public final class TerminalCopyGameTests {
             // As Spatial IO and block movers do: take the block entities out without drops, then recreate
             // them elsewhere from their saved data.
             var state = level.getBlockState(original);
-            var terminalBus = level.getBlockEntity(original).saveWithFullMetadata(level.registryAccess());
-            var cableBus = level.getBlockEntity(original.above()).saveWithFullMetadata(level.registryAccess());
+            var terminalBus = level.getBlockEntity(original).saveWithFullMetadata();
+            var cableBus = level.getBlockEntity(original.above()).saveWithFullMetadata();
             for (var position : new BlockPos[] {original, original.above()}) {
                 level.removeBlockEntity(position);
                 level.setBlock(position, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
@@ -140,15 +140,15 @@ public final class TerminalCopyGameTests {
             helper.runAfterDelay(10, () -> {
                 var moved = (SecurityTerminalPart) PartHelper.getPart(level, destination, Direction.NORTH);
                 helper.assertTrue(moved != null, "the moved cable bus holds a terminal");
-                helper.assertValueEqual(id, moved.terminalId(), "a moved terminal keeps its identity");
-                helper.assertValueEqual(policy, data.policy(id), "a moved terminal keeps its policy");
-                helper.assertValueEqual(location(level, destination), data.location(id),
+                Checks.assertValueEqual(id, moved.terminalId(), "a moved terminal keeps its identity");
+                Checks.assertValueEqual(policy, data.policy(id), "a moved terminal keeps its policy");
+                Checks.assertValueEqual(location(level, destination), data.location(id),
                         "a confirmed move updates the canonical location");
                 var cable = PartHelper.getPart(level, destination.above(), null);
-                helper.assertValueEqual(Set.of(id), security(cable).terminalIds(), "the moved grid keeps its identity");
-                helper.assertValueEqual(AccessDecision.DENIED, security(cable).check(guest, Permission.VIEW, false),
+                Checks.assertValueEqual(Set.of(id), security(cable).terminalIds(), "the moved grid keeps its identity");
+                Checks.assertValueEqual(AccessDecision.DENIED, security(cable).check(guest, Permission.VIEW, false),
                         "the moved grid stays private");
-                helper.assertValueEqual(AccessDecision.ALLOW, security(cable).check(friend, Permission.EXTRACT, false),
+                Checks.assertValueEqual(AccessDecision.ALLOW, security(cable).check(friend, Permission.EXTRACT, false),
                         "trust survives the move");
                 wrench(level, owner, destination);
                 helper.assertTrue(data.retired(id), "removing the moved terminal retires it normally");
@@ -160,7 +160,7 @@ public final class TerminalCopyGameTests {
     }
 
     /** Pasting over an existing terminal reloads that live part in place with the copied identity. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void identityPastedOverLiveTerminalIsReplacedByItsOwn(GameTestHelper helper) {
         var level = helper.getLevel();
         var original = helper.absolutePos(ORIGINAL);
@@ -174,16 +174,16 @@ public final class TerminalCopyGameTests {
             var id = terminal.terminalId();
             var previousId = overwritten.terminalId();
             var policy = data.policy(id);
-            var saved = level.getBlockEntity(original).saveWithFullMetadata(level.registryAccess());
-            level.getBlockEntity(target).loadWithComponents(saved, level.registryAccess());
+            var saved = level.getBlockEntity(original).saveWithFullMetadata();
+            level.getBlockEntity(target).load(saved);
             helper.runAfterDelay(5, () -> {
                 var reloaded = (SecurityTerminalPart) PartHelper.getPart(level, target, Direction.NORTH);
                 var reloadedId = reloaded.terminalId();
-                helper.assertValueEqual(id, terminal.terminalId(), "the original keeps its identity");
+                Checks.assertValueEqual(id, terminal.terminalId(), "the original keeps its identity");
                 helper.assertFalse(reloadedId.equals(id), "the overwritten terminal must not share the copied identity");
                 helper.assertFalse(reloadedId.equals(previousId), "the overwritten terminal takes the copied policy");
-                helper.assertValueEqual(policy.owner(), data.policy(reloadedId).owner(), "the copied owner applies");
-                helper.assertValueEqual(policy, data.policy(id), "the original policy is untouched");
+                Checks.assertValueEqual(policy.owner(), data.policy(reloadedId).owner(), "the copied owner applies");
+                Checks.assertValueEqual(policy, data.policy(id), "the original policy is untouched");
                 helper.assertTrue(security(reloaded).terminalIds().contains(reloadedId)
                         && !security(reloaded).terminalIds().contains(id), "the copied identity leaves the grid");
                 data.retire(previousId);
@@ -196,12 +196,12 @@ public final class TerminalCopyGameTests {
 
     private static void paste(ServerLevel level, BlockPos from, BlockPos to) {
         var source = level.getBlockEntity(from);
-        place(level, to, source.getBlockState(), source.saveWithFullMetadata(level.registryAccess()));
+        place(level, to, source.getBlockState(), source.saveWithFullMetadata());
     }
 
     private static void place(ServerLevel level, BlockPos position, BlockState state, CompoundTag saved) {
         level.setBlock(position, state, Block.UPDATE_ALL);
-        var restored = BlockEntity.loadStatic(position, state, saved, level.registryAccess());
+        var restored = BlockEntity.loadStatic(position, state, saved);
         if (restored == null) throw new IllegalStateException("Could not load the copied cable bus");
         level.setBlockEntity(restored);
     }

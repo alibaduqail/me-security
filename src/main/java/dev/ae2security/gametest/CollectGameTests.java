@@ -31,9 +31,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** Craft requests jobs; only Collect withdraws their completed outputs. */
 @GameTestHolder(MESecurity.ID)
@@ -44,7 +44,7 @@ public final class CollectGameTests {
 
     private CollectGameTests() {}
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void craftWithoutCollectCannotWithdrawCompletedOutput(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "CollectOwner"));
@@ -52,7 +52,7 @@ public final class CollectGameTests {
         var position = helper.absolutePos(TERMINAL_POS);
         PartHelper.setPart(level, position, null, owner, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
         var terminal = PartHelper.setPart(level, position, Direction.NORTH, owner, MESecurity.TERMINAL_ITEM.get());
-        var storageTerminal = PartHelper.setPart(level, position, Direction.SOUTH, owner, AEParts.TERMINAL.get());
+        var storageTerminal = PartHelper.setPart(level, position, Direction.SOUTH, owner, AEParts.TERMINAL.asItem());
         helper.setBlock(TERMINAL_POS.below(), AEBlocks.CREATIVE_ENERGY_CELL.block());
         helper.setBlock(TERMINAL_POS.east(), AEBlocks.CRAFTING_STORAGE_1K.block());
         helper.runAfterDelay(30, () -> {
@@ -72,33 +72,33 @@ public final class CollectGameTests {
             helper.assertTrue(cpu.submitJob(grid, emittedPlan(DIAMOND, 4), source, null).successful(),
                     "Craft alone submits a job");
             cpu.insert(DIAMOND, 4, Actionable.MODULATE, machine);
-            helper.assertValueEqual(4L, data.craftedAmount(id, crafter.getUUID(), DIAMOND),
+            Checks.assertValueEqual(4L, data.craftedAmount(id, crafter.getUUID(), DIAMOND),
                     "a completed Craft-only job still records its allowance");
-            helper.assertValueEqual(0L, SecurityAccess.extractionLimit(grid, source, DIAMOND, 4),
+            Checks.assertValueEqual(0L, SecurityAccess.extractionLimit(grid, source, DIAMOND, 4),
                     "Craft alone grants no withdrawal limit");
-            helper.assertValueEqual(0L, network.extract(DIAMOND, 4, Actionable.MODULATE, source),
+            Checks.assertValueEqual(0L, network.extract(DIAMOND, 4, Actionable.MODULATE, source),
                     "Craft without Collect cannot withdraw the completed output");
-            helper.assertValueEqual(0L, menuStorage.extract(DIAMOND, 4, Actionable.MODULATE, source),
+            Checks.assertValueEqual(0L, menuStorage.extract(DIAMOND, 4, Actionable.MODULATE, source),
                     "Craft without Collect cannot withdraw it through a terminal menu either");
-            helper.assertValueEqual(4L, data.craftedAmount(id, crafter.getUUID(), DIAMOND),
+            Checks.assertValueEqual(4L, data.craftedAmount(id, crafter.getUUID(), DIAMOND),
                     "a refused withdrawal spends nothing");
 
             trust(data, id, owner, crafter, Permission.CRAFT.bit() | Permission.COLLECT.bit());
-            helper.assertValueEqual(4L, network.extract(DIAMOND, 64, Actionable.SIMULATE, source),
+            Checks.assertValueEqual(4L, network.extract(DIAMOND, 64, Actionable.SIMULATE, source),
                     "Craft and Collect see the quantity-limited allowance");
-            helper.assertValueEqual(1L, menuStorage.extract(DIAMOND, 1, Actionable.MODULATE, source),
+            Checks.assertValueEqual(1L, menuStorage.extract(DIAMOND, 1, Actionable.MODULATE, source),
                     "Craft and Collect withdraw through a terminal menu");
-            helper.assertValueEqual(3L, network.extract(DIAMOND, 64, Actionable.MODULATE, source),
+            Checks.assertValueEqual(3L, network.extract(DIAMOND, 64, Actionable.MODULATE, source),
                     "Craft and Collect withdraw only the remaining allowance");
-            helper.assertValueEqual(0L, data.craftedAmount(id, crafter.getUUID(), DIAMOND), "the allowance is spent");
-            helper.assertValueEqual(0L, network.extract(DIAMOND, 1, Actionable.MODULATE, source),
+            Checks.assertValueEqual(0L, data.craftedAmount(id, crafter.getUUID(), DIAMOND), "the allowance is spent");
+            Checks.assertValueEqual(0L, network.extract(DIAMOND, 1, Actionable.MODULATE, source),
                     "the allowance cannot be reused");
 
             helper.assertTrue(cpu.submitJob(grid, emittedPlan(DIAMOND, 2), source, null).successful(),
                     "a second job submits");
             cpu.insert(DIAMOND, 2, Actionable.MODULATE, machine);
             trust(data, id, owner, crafter, Permission.COLLECT.bit());
-            helper.assertValueEqual(2L, network.extract(DIAMOND, 64, Actionable.MODULATE, source),
+            Checks.assertValueEqual(2L, network.extract(DIAMOND, 64, Actionable.MODULATE, source),
                     "Collect collects an allowance earned under Craft even after Craft is removed");
             helper.assertFalse(cpu.submitJob(grid, emittedPlan(DIAMOND, 1), source, null).successful(),
                     "Collect alone cannot request a job");

@@ -53,7 +53,7 @@ final class DenialRowButton extends Button {
         var font = Minecraft.getInstance().font;
         int color = SecurityGui.color(style, PaletteColor.DEFAULT_TEXT_COLOR);
         if (summary) Icon.INVALID.getBlitter().dest(x + 2, y + (height - 17) / 2).blit(graphics);
-        else PlayerFaces.draw(graphics, entry.player(), x + 2, y + 1, 16);
+        else PlayerFaces.draw(graphics, entry.player(), entry.name(), x + 2, y + 1, 16);
         int right = x + width - 5;
         if (entry != null) {
             var when = SecurityScreenText.age(age).copy().append(summary ? "  >" : "");

@@ -1,18 +1,19 @@
 package dev.ae2security.security;
 
+import dev.ae2security.support.BootstrapMinecraft;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+@BootstrapMinecraft
 class ChunkKeyTest {
     @Test void validDimensionParsesOnceAndIsShared() {
         var a = new SecuritySavedData.ChunkKey("minecraft:the_nether", 1, 2);
         var b = new SecuritySavedData.ChunkKey("minecraft:the_nether", 9, 9);
-        assertEquals(ResourceLocation.parse("minecraft:the_nether"), a.dimensionKey().location());
+        assertEquals(new ResourceLocation("minecraft:the_nether"), a.dimensionKey().location());
         assertSame(a.dimensionKey(), b.dimensionKey());
     }
 
@@ -38,7 +39,7 @@ class ChunkKeyTest {
         var valid = new SecuritySavedData.ChunkKey("minecraft:overworld", 3, -2);
         var bad = new SecuritySavedData.ChunkKey("Not A Dimension!", 0, 1);
         data.reconcileChunks(terminal, Set.of(valid, bad), chunk -> false);
-        var restored = SecuritySavedData.load(data.save(new CompoundTag(), RegistryAccess.EMPTY), RegistryAccess.EMPTY);
+        var restored = SecuritySavedData.load(data.save(new CompoundTag()));
         assertEquals(Set.of(valid, bad), restored.footprint(terminal));
     }
 }

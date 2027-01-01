@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = CraftingCPUMenu.class, remap = false)
 public abstract class CraftingCPUMenuMixin {
-    @Inject(method = {"cancelCrafting", "toggleScheduling"}, at = @At("HEAD"), cancellable = true)
+    @Inject(method = "cancelCrafting", at = @At("HEAD"), cancellable = true)
     private void ae2security$craft(CallbackInfo ci) {
         if (!SecurityAccess.craftMenu((AEBaseMenu) (Object) this)) ci.cancel();
     }

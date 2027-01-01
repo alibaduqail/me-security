@@ -29,14 +29,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** Parts and tools that act on neighbouring hardware without joining its grid. */
 @GameTestHolder(MESecurity.ID)
@@ -84,7 +83,7 @@ public final class PlacementGameTests {
         data.update(terminal.terminalId(), data.policy(terminal.terminalId()).trust(owner.getUUID(), player.getUUID(), mask));
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void storageBusAndPlaneFacingProtectedHardwareRequireBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -95,9 +94,9 @@ public final class PlacementGameTests {
         var chest = center.west();
         var iface = center.east();
         var publicChest = center.east(3);
-        level.setBlockAndUpdate(chest, AEBlocks.ME_CHEST.block().defaultBlockState());
+        level.setBlockAndUpdate(chest, AEBlocks.CHEST.block().defaultBlockState());
         level.setBlockAndUpdate(iface, AEBlocks.INTERFACE.block().defaultBlockState());
-        level.setBlockAndUpdate(publicChest, AEBlocks.ME_CHEST.block().defaultBlockState());
+        level.setBlockAndUpdate(publicChest, AEBlocks.CHEST.block().defaultBlockState());
         // The template has a barrier here; the plane must reach the security check, not fail inside AE2.
         level.setBlockAndUpdate(chest.north(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         helper.runAfterDelay(20, () -> {
@@ -106,15 +105,15 @@ public final class PlacementGameTests {
             helper.assertFalse(SecurityHardware.protectedBlock(level, publicChest), "isolated chest must stay public");
 
             var bus = AEParts.STORAGE_BUS.stack();
-            helper.assertValueEqual(InteractionResult.FAIL, place(level, outsider, bus, chest, Direction.UP),
+            Checks.assertValueEqual(InteractionResult.FAIL, place(level, outsider, bus, chest, Direction.UP),
                     "a storage bus mounting a protected ME Chest requires Build");
-            helper.assertValueEqual(InteractionResult.FAIL, place(level, outsider, bus, iface, Direction.UP),
+            Checks.assertValueEqual(InteractionResult.FAIL, place(level, outsider, bus, iface, Direction.UP),
                     "a storage bus mounting a protected Interface requires Build");
             helper.assertTrue(bus.getCount() == 1 && level.isEmptyBlock(chest.above()) && level.isEmptyBlock(iface.above()),
                     "denied storage bus placement conserves the item and leaves no cable bus behind");
 
             var plane = AEParts.ANNIHILATION_PLANE.stack();
-            helper.assertValueEqual(InteractionResult.FAIL, place(level, outsider, plane, chest, Direction.NORTH),
+            Checks.assertValueEqual(InteractionResult.FAIL, place(level, outsider, plane, chest, Direction.NORTH),
                     "an annihilation plane aimed at protected hardware requires Build");
             helper.assertTrue(plane.getCount() == 1 && level.isEmptyBlock(chest.north()),
                     "denied plane placement conserves the item");
@@ -138,11 +137,11 @@ public final class PlacementGameTests {
     }
 
     private static PickupStrategy.Result annihilate(ServerLevel level, BlockPos target, ServerPlayer owner) {
-        var strategy = new ItemPickupStrategy(level, target, Direction.WEST, null, ItemEnchantments.EMPTY, owner.getUUID());
+        var strategy = new ItemPickupStrategy(level, target, Direction.WEST, null, java.util.Map.of(), owner.getUUID());
         return strategy.tryPickup((amount, mode, multiplier) -> amount, (what, amount, mode) -> amount);
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void annihilationPlaneCannotDestroyProtectedHardware(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -155,24 +154,24 @@ public final class PlacementGameTests {
         level.setBlockAndUpdate(publicDrive, AEBlocks.DRIVE.block().defaultBlockState());
         helper.runAfterDelay(20, () -> {
             var data = SecuritySavedData.get(level.getServer());
-            helper.assertValueEqual(PickupStrategy.Result.CANT_PICKUP, annihilate(level, drive, outsider),
+            Checks.assertValueEqual(PickupStrategy.Result.CANT_PICKUP, annihilate(level, drive, outsider),
                     "a plane cannot pick up a protected drive");
             helper.assertTrue(level.getBlockState(drive).is(AEBlocks.DRIVE.block()), "protected drive must survive the plane");
-            helper.assertValueEqual(PickupStrategy.Result.CANT_PICKUP, annihilate(level, center, outsider),
+            Checks.assertValueEqual(PickupStrategy.Result.CANT_PICKUP, annihilate(level, center, outsider),
                     "a plane cannot pick up the Security Terminal's cable bus");
             helper.assertTrue(level.getBlockEntity(center) instanceof CableBusBlockEntity
                             && !data.retired(terminal.terminalId()) && data.policy(terminal.terminalId()) != null,
                     "the terminal and its policy must survive the plane");
-            helper.assertValueEqual(PickupStrategy.Result.CANT_PICKUP, annihilate(level, drive, owner),
+            Checks.assertValueEqual(PickupStrategy.Result.CANT_PICKUP, annihilate(level, drive, owner),
                     "planes have no player principal, even when their owner could build");
-            helper.assertValueEqual(PickupStrategy.Result.PICKED_UP, annihilate(level, publicDrive, outsider),
+            Checks.assertValueEqual(PickupStrategy.Result.PICKED_UP, annihilate(level, publicDrive, outsider),
                     "planes still break unprotected AE2 hardware");
             helper.assertTrue(level.isEmptyBlock(publicDrive), "public drive must be removed by the plane");
             helper.succeed();
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void cableAnchorDoesNotLockItsCableBus(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -180,13 +179,13 @@ public final class PlacementGameTests {
         var builder = player(level, "AnchorBuilder", center);
         var outsider = player(level, "AnchorGuest", center);
         var terminal = terminal(level, center, owner);
-        PartHelper.setPart(level, center, Direction.SOUTH, owner, AEParts.CABLE_ANCHOR.get());
-        PartHelper.setPart(level, center, Direction.NORTH, owner, AEParts.CABLE_ANCHOR.get());
+        PartHelper.setPart(level, center, Direction.SOUTH, owner, AEParts.CABLE_ANCHOR.asItem());
+        PartHelper.setPart(level, center, Direction.NORTH, owner, AEParts.CABLE_ANCHOR.asItem());
         var mined = center.offset(2, 0, -1);
         var wrenched = center.offset(2, 0, 1);
         for (var pos : new BlockPos[]{mined, wrenched}) {
             cable(level, pos, owner);
-            PartHelper.setPart(level, pos, Direction.UP, owner, AEParts.CABLE_ANCHOR.get());
+            PartHelper.setPart(level, pos, Direction.UP, owner, AEParts.CABLE_ANCHOR.asItem());
         }
         helper.runAfterDelay(20, () -> {
             helper.assertFalse(SecurityHardware.protectedBlock(level, mined),
@@ -199,7 +198,7 @@ public final class PlacementGameTests {
 
             helper.assertTrue(SecurityHardware.protectedBlock(level, center), "terminal cable bus stays protected");
             IPart south = PartHelper.getPart(level, center, Direction.SOUTH);
-            helper.assertValueEqual(InteractionResult.FAIL, wrench(level, outsider, center, Direction.SOUTH),
+            Checks.assertValueEqual(InteractionResult.FAIL, wrench(level, outsider, center, Direction.SOUTH),
                     "an anchor on a protected cable is authorized through that cable");
             helper.assertTrue(PartHelper.getPart(level, center, Direction.SOUTH) == south, "denied anchor removal keeps the anchor");
             helper.assertFalse(outsider.gameMode.destroyBlock(center), "outsiders cannot mine the protected anchored bus");
@@ -218,24 +217,24 @@ public final class PlacementGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, card);
         var hit = hit(pos, side);
         var event = new PlayerInteractEvent.RightClickBlock(player, InteractionHand.MAIN_HAND, pos, hit);
-        NeoForge.EVENT_BUS.post(event);
+        MinecraftForge.EVENT_BUS.post(event);
         if (!event.isCanceled()) {
             card.getItem().onItemUseFirst(card, new UseOnContext(level, player, InteractionHand.MAIN_HAND, card, hit));
         }
         return !event.isCanceled();
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void upgradeCardInstallRequiresBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
         var owner = player(level, "UpgradeOwner", center);
         var guest = player(level, "UpgradeGuest", center);
         var terminal = terminal(level, center, owner);
-        var bus = PartHelper.setPart(level, center, Direction.SOUTH, owner, AEParts.IMPORT_BUS.get());
+        var bus = PartHelper.setPart(level, center, Direction.SOUTH, owner, AEParts.IMPORT_BUS.asItem());
         var publicPos = center.east(3);
         cable(level, publicPos, owner);
-        var publicBus = PartHelper.setPart(level, publicPos, Direction.SOUTH, owner, AEParts.IMPORT_BUS.get());
+        var publicBus = PartHelper.setPart(level, publicPos, Direction.SOUTH, owner, AEParts.IMPORT_BUS.asItem());
         helper.runAfterDelay(20, () -> {
             var card = AEItems.SPEED_CARD.stack();
             guest.setShiftKeyDown(true);
@@ -246,26 +245,26 @@ public final class PlacementGameTests {
             guest.setShiftKeyDown(false);
             helper.assertTrue(useCard(level, guest, card, center, Direction.SOUTH),
                     "merely holding an upgrade card must not block ordinary interaction");
-            helper.assertValueEqual(0, bus.getUpgrades().getInstalledUpgrades(AEItems.SPEED_CARD),
+            Checks.assertValueEqual(0, bus.getUpgrades().getInstalledUpgrades(AEItems.SPEED_CARD),
                     "a card is only installed while sneaking");
 
             guest.setShiftKeyDown(true);
             helper.assertTrue(useCard(level, guest, AEItems.SPEED_CARD.stack(), publicPos, Direction.SOUTH),
                     "unprotected hardware keeps AE2's quick upgrade install");
-            helper.assertValueEqual(1, publicBus.getUpgrades().getInstalledUpgrades(AEItems.SPEED_CARD),
+            Checks.assertValueEqual(1, publicBus.getUpgrades().getInstalledUpgrades(AEItems.SPEED_CARD),
                     "public bus must receive the card");
 
             trust(level, terminal, owner, guest, Permission.BUILD.bit());
             helper.assertTrue(useCard(level, guest, AEItems.SPEED_CARD.stack(), center, Direction.SOUTH),
                     "Build allows the quick upgrade install");
-            helper.assertValueEqual(1, bus.getUpgrades().getInstalledUpgrades(AEItems.SPEED_CARD),
+            Checks.assertValueEqual(1, bus.getUpgrades().getInstalledUpgrades(AEItems.SPEED_CARD),
                     "authorized upgrade must be installed");
             helper.assertTrue(guest.getItemInHand(InteractionHand.MAIN_HAND).isEmpty(), "installed card leaves the hand");
             helper.succeed();
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void retiredTerminalIsOrdinaryHardware(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -279,15 +278,15 @@ public final class PlacementGameTests {
         helper.runAfterDelay(20, () -> {
             var data = SecuritySavedData.get(level.getServer());
             var grid = live.getGridNode().getGrid().getService(ISecurityGrid.class);
-            helper.assertValueEqual(2, grid.terminalIds().size(), "fixture must start with two terminal identities");
-            helper.assertValueEqual(InteractionResult.FAIL, wrench(level, stranger, lonePos, Direction.UP),
+            Checks.assertValueEqual(2, grid.terminalIds().size(), "fixture must start with two terminal identities");
+            Checks.assertValueEqual(InteractionResult.FAIL, wrench(level, stranger, lonePos, Direction.UP),
                     "a live terminal stays owner-only");
 
             data.retire(stale.terminalId());
             data.retire(lone.terminalId());
-            helper.assertValueEqual(1, grid.terminalIds().size(), "a retired identity protects nothing");
+            Checks.assertValueEqual(1, grid.terminalIds().size(), "a retired identity protects nothing");
             var host = level.getBlockEntity(center);
-            helper.assertValueEqual(InteractionResult.FAIL, wrench(level, stranger, center, Direction.SOUTH),
+            Checks.assertValueEqual(InteractionResult.FAIL, wrench(level, stranger, center, Direction.SOUTH),
                     "a retired terminal on a protected grid still needs Build there");
             helper.assertTrue(PartHelper.getPart(level, center, Direction.SOUTH) == stale, "denied removal keeps the part");
             helper.assertFalse(SecurityBreak.allowBlockBreak(host, stranger), "the live terminal still guards its block");
@@ -306,7 +305,7 @@ public final class PlacementGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void removingSidePartChecksNewCableConnection(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -315,14 +314,14 @@ public final class PlacementGameTests {
         var terminal = terminal(level, center, owner);
         var beside = center.east();
         // The owner built what stays here, so joining this grid is not a claim of someone else's network.
-        var blocker = PartHelper.setPart(level, beside, Direction.WEST, owner, AEParts.TERMINAL.get());
-        PartHelper.setPart(level, beside, Direction.EAST, outsider, AEParts.TERMINAL.get());
+        var blocker = PartHelper.setPart(level, beside, Direction.WEST, owner, AEParts.TERMINAL.asItem());
+        PartHelper.setPart(level, beside, Direction.EAST, outsider, AEParts.TERMINAL.asItem());
         cable(level, beside, owner);
         // A second pair with no Security Terminal anywhere: the freed face meets a public cable.
         var publicCable = center.above(2);
         var publicBeside = publicCable.east();
         cable(level, publicCable, owner);
-        PartHelper.setPart(level, publicBeside, Direction.WEST, outsider, AEParts.TERMINAL.get());
+        PartHelper.setPart(level, publicBeside, Direction.WEST, outsider, AEParts.TERMINAL.asItem());
         cable(level, publicBeside, outsider);
         helper.runAfterDelay(20, () -> {
             helper.assertFalse(SecurityHardware.protectedBlock(level, publicCable), "second pair must be unprotected");
@@ -332,7 +331,7 @@ public final class PlacementGameTests {
             var outsiderCable = PartHelper.getPart(level, beside, null);
             helper.assertTrue(outsiderCable.getGridNode().getGrid() != terminal.getGridNode().getGrid(),
                     "an occupied cable face must keep the neighbouring grids apart");
-            helper.assertValueEqual(InteractionResult.FAIL, wrench(level, outsider, beside, Direction.WEST),
+            Checks.assertValueEqual(InteractionResult.FAIL, wrench(level, outsider, beside, Direction.WEST),
                     "freeing a cable face toward a protected grid requires Build on that grid");
             helper.assertTrue(PartHelper.getPart(level, beside, Direction.WEST) == blocker
                             && outsiderCable.getGridNode().getGrid() != terminal.getGridNode().getGrid(),

@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = PatternAccessTermMenu.class, remap = false)
 public abstract class PatternAccessMenuMixin {
-    @Inject(method = {"doAction", "quickMovePattern"}, at = @At("HEAD"), cancellable = true)
+    @Inject(method = "doAction", at = @At("HEAD"), cancellable = true)
     private void ae2security$patterns(CallbackInfo ci) {
         if (!SecurityAccess.menu((AEBaseMenu) (Object) this)) ci.cancel();
     }

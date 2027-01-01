@@ -15,7 +15,8 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(value = WrenchHook.class, remap = false)
 public abstract class WrenchHookMixin {
     @WrapOperation(method = "onPlayerUseBlock", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/Level;setBlockAndUpdate(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z"))
+            target = "Lnet/minecraft/world/level/Level;setBlockAndUpdate(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
+            remap = true))
     private static boolean ae2security$rotate(Level level, BlockPos pos, BlockState state, Operation<Boolean> original,
             @Local(argsOnly = true) Player player) {
         return SecurityPlacement.allowStateChange(level, pos, state, player) && original.call(level, pos, state);

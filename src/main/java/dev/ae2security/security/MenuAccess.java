@@ -32,7 +32,7 @@ public enum MenuAccess {
     public static final TagKey<MenuType<?>> STORAGE_MENUS = tag("storage_menus");
 
     private static TagKey<MenuType<?>> tag(String path) {
-        return TagKey.create(Registries.MENU, ResourceLocation.fromNamespaceAndPath(MESecurity.ID, path));
+        return TagKey.create(Registries.MENU, new ResourceLocation(MESecurity.ID, path));
     }
 
     /** Precedence: owner, then hardware, then storage, then AE2's crafting screens, then the Build fallback. */

@@ -64,7 +64,7 @@ final class AccessPanel {
         int width = box.getWidth();
 
         if (selected != null) {
-            PlayerFaces.draw(graphics, selected.id(), x, y, 16);
+            PlayerFaces.draw(graphics, selected.id(), selected.name(), x, y, 16);
             SecurityGui.text(graphics, font, font.plainSubstrByWidth(selected.name(), width - 20), x + 20, y + 4, text);
         } else {
             int centerX = x + width / 2;

@@ -6,12 +6,12 @@ import java.util.Locale;
 import appeng.client.gui.style.BackgroundGenerator;
 import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.ScreenStyle;
-import appeng.client.gui.widgets.AE2Button;
 import appeng.client.gui.widgets.AETextField;
 import dev.ae2security.network.PolicyEditResult;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -42,8 +42,8 @@ final class TransferPopup {
     private final int x;
     private final int y;
     final AETextField field;
-    final AE2Button cancel;
-    final AE2Button confirm;
+    final Button cancel;
+    final Button confirm;
 
     TransferPopup(ScreenStyle style, Font font, int screenWidth, int screenHeight, Runnable onConfirm,
             Runnable onCancel) {
@@ -58,10 +58,10 @@ final class TransferPopup {
         field.setPlaceholder(Component.translatable("screen.ae2security.transfer_name"));
         field.setMessage(Component.translatable("screen.ae2security.transfer_name"));
         int buttonWidth = (inner - BUTTON_GAP) / 2;
-        cancel = new AE2Button(x + MARGIN, y + BUTTONS_Y, buttonWidth, BUTTON_HEIGHT,
-                Component.translatable("gui.cancel"), button -> onCancel.run());
-        confirm = new AE2Button(x + WIDTH - MARGIN - buttonWidth, y + BUTTONS_Y, buttonWidth, BUTTON_HEIGHT,
-                Component.translatable("screen.ae2security.confirm_transfer"), button -> onConfirm.run());
+        cancel = Button.builder(Component.translatable("gui.cancel"), button -> onCancel.run())
+                .bounds(x + MARGIN, y + BUTTONS_Y, buttonWidth, BUTTON_HEIGHT).build();
+        confirm = Button.builder(Component.translatable("screen.ae2security.confirm_transfer"), button -> onConfirm.run())
+                .bounds(x + WIDTH - MARGIN - buttonWidth, y + BUTTONS_Y, buttonWidth, BUTTON_HEIGHT).build();
     }
 
     /** What a key press asks the screen to do. */

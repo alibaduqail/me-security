@@ -18,7 +18,6 @@ import dev.ae2security.security.SecurityPolicy;
 import dev.ae2security.security.SecuritySavedData;
 import dev.ae2security.security.TerminalIdentity;
 import dev.ae2security.security.TerminalLocation;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -29,6 +28,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -36,6 +36,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.network.NetworkHooks;
 
 /** A channel-using AE2 terminal part whose policy identity stays on the part, never its dropped item. */
 public final class SecurityTerminalPart extends AbstractDisplayPart implements MenuProvider {
@@ -237,8 +238,8 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
     }
 
     @Override
-    public boolean onUseWithoutItem(Player player, Vec3 hitPos) {
-        if (super.onUseWithoutItem(player, hitPos)) return true;
+    public boolean onPartActivate(Player player, InteractionHand hand, Vec3 hitPos) {
+        if (super.onPartActivate(player, hand, hitPos)) return true;
         if (player instanceof ServerPlayer serverPlayer) {
             var security = SecuritySavedData.get(serverPlayer.server);
             var policy = security.policy(terminalId);
@@ -246,7 +247,7 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
                 player.displayClientMessage(Component.translatable(security.retired(terminalId)
                         ? "message.ae2security.retired" : "message.ae2security.unresolved"), true);
             } else if (policy.isOwner(player.getUUID())) {
-                serverPlayer.openMenu(this, data -> {
+                NetworkHooks.openScreen(serverPlayer, this, data -> {
                     data.writeBlockPos(getBlockEntity().getBlockPos());
                     data.writeEnum(getSide());
                 });
@@ -286,15 +287,15 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
     }
 
     @Override
-    public void writeToNBT(CompoundTag tag, HolderLookup.Provider registries) {
-        super.writeToNBT(tag, registries);
+    public void writeToNBT(CompoundTag tag) {
+        super.writeToNBT(tag);
         tag.putUUID(TERMINAL_TAG, terminalId);
     }
 
     @Override
-    public void readFromNBT(CompoundTag tag, HolderLookup.Provider registries) {
+    public void readFromNBT(CompoundTag tag) {
         var previous = terminalId;
-        super.readFromNBT(tag, registries);
+        super.readFromNBT(tag);
         awaitingInitialOwner = false;
         if (tag.hasUUID(TERMINAL_TAG)) terminalId = tag.getUUID(TERMINAL_TAG);
         // AE2 reloads a live part in place when its block entity is given new data, for example when a

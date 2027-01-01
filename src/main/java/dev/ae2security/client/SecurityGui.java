@@ -66,9 +66,9 @@ final class SecurityGui {
         }
     }
 
-    /** AE2's inset well (the CPU list track): a white frame with a shaded top edge. */
+    /** AE2's inset well (the CPU list track): dark top and left edges, light bottom and right ones. */
     static void well(GuiGraphics graphics, ScreenStyle style, int x, int y, int width, int height) {
-        nineSlice(graphics, style.getImage("well"), 1, 3, 1, 1, x, y, width, height);
+        nineSlice(graphics, style.getImage("well"), 1, 1, 1, 1, x, y, width, height);
     }
 
     /** An 18px AE2 slot with an icon in it, faded when the icon stands for something not granted. */
@@ -84,10 +84,13 @@ final class SecurityGui {
 
     /** The body of a list row or tab, outlined while hovered so that never reads as a selection. */
     static void row(GuiGraphics graphics, ScreenStyle style, AbstractWidget widget, boolean selected) {
-        nineSlice(graphics, style.getImage(selected ? "rowSelected" : "row"), 1, 1, 1, 2,
+        var body = style.getImage("row").copy();
+        // AE2 tints the chosen entry of its CPU list the same way.
+        if (selected) body.colorRgb(color(style, PaletteColor.SELECTION_COLOR));
+        nineSlice(graphics, body, 1, 1, 1, 1,
                 widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
         if (!selected && widget.active && widget.isHoveredOrFocused()) {
-            graphics.renderOutline(widget.getX() + 1, widget.getY() + 1, widget.getWidth() - 2, widget.getHeight() - 3,
+            graphics.renderOutline(widget.getX() + 1, widget.getY() + 1, widget.getWidth() - 2, widget.getHeight() - 2,
                     color(style, PaletteColor.SELECTION_COLOR));
         }
     }

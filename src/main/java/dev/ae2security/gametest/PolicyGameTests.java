@@ -31,9 +31,9 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** Policy persistence, placement rollback and the owner's management menu, driven as the server sees them. */
 @GameTestHolder(MESecurity.ID)
@@ -44,7 +44,7 @@ public final class PolicyGameTests {
 
     private PolicyGameTests() {}
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void orphanedTerminalReturnsToItsPlacer(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(TERMINAL_POS);
@@ -55,27 +55,27 @@ public final class PolicyGameTests {
             var data = SecuritySavedData.get(level.getServer());
             var host = terminal.getBlockEntity();
             var state = host.getBlockState();
-            var saved = host.saveWithFullMetadata(level.registryAccess());
+            var saved = host.saveWithFullMetadata();
             // The chunk reached disk with a terminal id that the world data never recorded.
             var orphan = UUID.randomUUID();
-            helper.assertValueEqual(1, replaceTerminalId(saved, orphan), "terminal ids in the saved cable bus");
+            Checks.assertValueEqual(1, replaceTerminalId(saved, orphan), "terminal ids in the saved cable bus");
             level.removeBlockEntity(position);
             data.retire(terminal.terminalId());
             helper.assertTrue(data.policy(orphan) == null && !data.retired(orphan), "fixture id must be unknown");
-            var restored = BlockEntity.loadStatic(position, state, saved, level.registryAccess());
+            var restored = BlockEntity.loadStatic(position, state, saved);
             helper.assertTrue(restored != null, "serialized cable bus must load");
             level.setBlockEntity(restored);
             helper.runAfterDelay(10, () -> {
                 var reloaded = (SecurityTerminalPart) PartHelper.getPart(level, position, Direction.NORTH);
-                helper.assertValueEqual(orphan, reloaded.terminalId(), "reload keeps the saved terminal identity");
+                Checks.assertValueEqual(orphan, reloaded.terminalId(), "reload keeps the saved terminal identity");
                 var policy = data.policy(orphan);
                 helper.assertTrue(policy != null && policy.isOwner(owner.getUUID()),
                         "a terminal loaded without a policy must be restored to its placer");
                 helper.assertTrue(policy.trusted().isEmpty(), "a recovered policy trusts nobody");
                 var security = reloaded.getGridNode().getGrid().getService(ISecurityGrid.class);
-                helper.assertValueEqual(AccessDecision.ALLOW,
+                Checks.assertValueEqual(AccessDecision.ALLOW,
                         security.check(owner.getUUID(), Permission.VIEW, false), "recovered owner access");
-                helper.assertValueEqual(AccessDecision.DENIED,
+                Checks.assertValueEqual(AccessDecision.DENIED,
                         security.check(outsider.getUUID(), Permission.VIEW, false), "outsider access after recovery");
                 helper.assertTrue(reloaded.createMenu(1, owner.getInventory(), owner) != null,
                         "the placer can manage the recovered terminal");
@@ -90,12 +90,12 @@ public final class PolicyGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void obstructedPlacementLeavesNoGhostPolicy(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(TERMINAL_POS);
         // Item use of a Security Terminal needs a real player: fake players are refused.
-        var owner = helper.makeMockServerPlayerInLevel();
+        var owner = Checks.mockServerPlayer(helper);
         // Keep the connection but leave the broadcast list, or concurrent tests send AE2 packets to it.
         level.getServer().getPlayerList().remove(owner);
         owner.setPos(Vec3.atCenterOf(position).add(6, 0, 6));
@@ -109,9 +109,9 @@ public final class PolicyGameTests {
             level.addFreshEntity(obstruction);
 
             var stack = MESecurity.TERMINAL_ITEM.get().getDefaultInstance();
-            helper.assertValueEqual(InteractionResult.FAIL, usePart(level, owner, stack, position, Direction.NORTH),
+            Checks.assertValueEqual(InteractionResult.FAIL, usePart(level, owner, stack, position, Direction.NORTH),
                     "obstructed terminal placement result");
-            helper.assertValueEqual(1, stack.getCount(), "a rolled-back placement must not consume the item");
+            Checks.assertValueEqual(1, stack.getCount(), "a rolled-back placement must not consume the item");
             helper.assertTrue(PartHelper.getPart(level, position, Direction.NORTH) == null,
                     "an obstructed terminal must not stay attached");
             // Fetched afterwards: joining and leaving may have moved the cable to another grid object.
@@ -119,14 +119,17 @@ public final class PolicyGameTests {
                     .getService(ISecurityGrid.class);
             helper.assertTrue(security.terminalIds().isEmpty(),
                     "a rolled-back placement must not leave its terminal identity on the grid");
-            helper.assertValueEqual(AccessDecision.ALLOW,
+            Checks.assertValueEqual(AccessDecision.ALLOW,
                     security.check(outsider.getUUID(), Permission.VIEW, false),
                     "a rolled-back placement must leave the network public");
             obstruction.discard();
 
             helper.runAfterDelay(2, () -> {
-                helper.assertTrue(usePart(level, owner, stack, position, Direction.NORTH).consumesAction(),
-                        "the retry must not be rejected as a second terminal");
+                var retry = usePart(level, owner, stack, position, Direction.NORTH);
+                helper.assertTrue(retry.consumesAction(), "the retry must not be rejected as a second terminal, but was "
+                        + retry + "; terminals on the grid " + PartHelper.getPart(level, position, null).getGridNode()
+                        .getGrid().getService(ISecurityGrid.class).terminalIds() + ", entities in the way "
+                        + level.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(position)));
                 var placed = (SecurityTerminalPart) PartHelper.getPart(level, position, Direction.NORTH);
                 var id = placed.terminalId();
                 helper.assertTrue(data.policy(id) != null && data.policy(id).isOwner(owner.getUUID()),
@@ -135,10 +138,10 @@ public final class PolicyGameTests {
                 // An unload takes the whole host out of the world, even in the tick the policy was made.
                 var host = placed.getBlockEntity();
                 var state = host.getBlockState();
-                var saved = host.saveWithFullMetadata(level.registryAccess());
+                var saved = host.saveWithFullMetadata();
                 level.removeBlockEntity(position);
                 helper.assertFalse(data.retired(id), "unloading a just-placed terminal is not a rollback");
-                level.setBlockEntity(BlockEntity.loadStatic(position, state, saved, level.registryAccess()));
+                level.setBlockEntity(BlockEntity.loadStatic(position, state, saved));
                 helper.runAfterDelay(10, () -> {
                     helper.assertTrue(data.policy(id) != null && data.policy(id).isOwner(owner.getUUID()),
                             "the policy survives the reload");
@@ -150,7 +153,7 @@ public final class PolicyGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void editBudgetAbsorbsFloodsNotClicks(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(TERMINAL_POS);
@@ -181,7 +184,7 @@ public final class PolicyGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void transferNeedsTheTypedNameAndLocksOutThePreviousOwner(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(TERMINAL_POS);
@@ -200,11 +203,11 @@ public final class PolicyGameTests {
             var before = data.policy(id);
 
             menu.edit(owner, edit(1, before.revision(), heir, EditPolicy.Action.TRANSFER, "PolicyKeeper"));
-            helper.assertValueEqual(before, data.policy(id), "policy after a transfer with the wrong name");
+            Checks.assertValueEqual(before, data.policy(id), "policy after a transfer with the wrong name");
             menu.edit(owner, edit(1, before.revision(), heir, EditPolicy.Action.TRANSFER, ""));
-            helper.assertValueEqual(before, data.policy(id), "policy after a transfer with no name");
+            Checks.assertValueEqual(before, data.policy(id), "policy after a transfer with no name");
             menu.edit(owner, edit(1, before.revision() - 1, heir, EditPolicy.Action.TRANSFER, "PolicyHeir"));
-            helper.assertValueEqual(before, data.policy(id), "policy after a transfer from a stale revision");
+            Checks.assertValueEqual(before, data.policy(id), "policy after a transfer from a stale revision");
             helper.assertTrue(owner.containerMenu == menu, "a rejected transfer keeps the screen open");
 
             menu.edit(owner, edit(1, before.revision(), heir, EditPolicy.Action.TRANSFER, "  policyheir "));
@@ -212,25 +215,25 @@ public final class PolicyGameTests {
             helper.assertTrue(after.isOwner(heir), "the confirmed transfer changes the owner");
             helper.assertFalse(after.trusted().containsKey(heir), "the new owner is no longer a trusted entry");
             helper.assertTrue(after.allows(keeper, Permission.EXTRACT), "other trusted entries survive a transfer");
-            helper.assertValueEqual(0, after.permissions(owner.getUUID()), "previous owner's permissions");
+            Checks.assertValueEqual(0, after.permissions(owner.getUUID()), "previous owner's permissions");
             helper.assertTrue(owner.containerMenu == owner.inventoryMenu, "a transfer closes the previous owner's screen");
             helper.assertTrue(terminal.createMenu(2, owner.getInventory(), owner) == null,
                     "the previous owner cannot reopen management");
-            helper.assertValueEqual(AccessDecision.DENIED, terminal.getGridNode().getGrid()
+            Checks.assertValueEqual(AccessDecision.DENIED, terminal.getGridNode().getGrid()
                     .getService(ISecurityGrid.class).check(owner.getUUID(), Permission.VIEW, false),
                     "previous owner's network access");
 
             // A screen the previous owner still held open is refused and closed.
             var stale = open(owner, terminal, 3);
             stale.edit(owner, edit(3, after.revision(), keeper, EditPolicy.Action.REMOVE, ""));
-            helper.assertValueEqual(after, data.policy(id), "policy after the previous owner's edit");
+            Checks.assertValueEqual(after, data.policy(id), "policy after the previous owner's edit");
             helper.assertTrue(owner.containerMenu == owner.inventoryMenu, "a denied edit closes the screen");
             helper.destroyBlock(TERMINAL_POS);
             helper.succeed();
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void trustAndRemoveApplyOnlyAtTheLiveRevision(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(TERMINAL_POS);
@@ -246,16 +249,16 @@ public final class PolicyGameTests {
             var initial = data.policy(id);
 
             menu.edit(owner, edit(1, initial.revision(), stranger, EditPolicy.Action.TRUST, ""));
-            helper.assertValueEqual(initial, data.policy(id), "policy after trusting a player the server never saw");
+            Checks.assertValueEqual(initial, data.policy(id), "policy after trusting a player the server never saw");
             menu.edit(owner, edit(1, initial.revision(), owner.getUUID(), EditPolicy.Action.TRUST, ""));
             menu.edit(owner, edit(1, initial.revision(), owner.getUUID(), EditPolicy.Action.REMOVE, ""));
-            helper.assertValueEqual(initial, data.policy(id), "policy after editing the owner's own entry");
+            Checks.assertValueEqual(initial, data.policy(id), "policy after editing the owner's own entry");
             menu.edit(owner, edit(1, initial.revision() + 1, guest, EditPolicy.Action.TRUST, ""));
-            helper.assertValueEqual(initial, data.policy(id), "policy after a trust from a future revision");
+            Checks.assertValueEqual(initial, data.policy(id), "policy after a trust from a future revision");
 
             menu.edit(owner, edit(1, initial.revision(), guest, EditPolicy.Action.TRUST, ""));
             var trusted = data.policy(id);
-            helper.assertValueEqual(Permission.VIEW.bit(), trusted.permissions(guest),
+            Checks.assertValueEqual(Permission.VIEW.bit(), trusted.permissions(guest),
                     "a newly trusted player's permissions");
 
             data.update(id, trusted.trust(owner.getUUID(), guest, Permission.EXTRACT.bit()));
@@ -263,15 +266,15 @@ public final class PolicyGameTests {
             // Both were built against the screen as it looked one revision ago.
             menu.edit(owner, edit(1, trusted.revision(), guest, EditPolicy.Action.TRUST, ""));
             menu.edit(owner, edit(1, trusted.revision(), guest, EditPolicy.Action.REMOVE, ""));
-            helper.assertValueEqual(granted, data.policy(id), "policy after stale trust and remove requests");
+            Checks.assertValueEqual(granted, data.policy(id), "policy after stale trust and remove requests");
 
             menu.edit(owner, edit(1, granted.revision(), guest, EditPolicy.Action.REMOVE, ""));
             helper.assertFalse(data.policy(id).trusted().containsKey(guest), "remove must end trust");
-            helper.assertValueEqual(0, data.policy(id).permissions(guest), "removed player's permissions");
+            Checks.assertValueEqual(0, data.policy(id).permissions(guest), "removed player's permissions");
 
             menu.edit(owner, new EditPolicy(1, 9, data.policy(id).revision(), guest, EditPolicy.Action.TRUST,
                     Permission.INSERT.bit(), ""));
-            helper.assertValueEqual(Permission.VIEW.bit() | Permission.INSERT.bit(), data.policy(id).permissions(guest),
+            Checks.assertValueEqual(Permission.VIEW.bit() | Permission.INSERT.bit(), data.policy(id).permissions(guest),
                     "trusting with a permission grants it together with View");
             helper.assertTrue(owner.containerMenu == menu, "ordinary edits keep the screen open");
             close(owner);
@@ -280,7 +283,7 @@ public final class PolicyGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void onlyThePresentOwnerCanEdit(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(TERMINAL_POS);
@@ -302,20 +305,20 @@ public final class PolicyGameTests {
             // A modified client cannot conjure the menu, but the server must not depend on that.
             var forged = open(guest, terminal, 1);
             forged.edit(guest, trust);
-            helper.assertValueEqual(policy, data.policy(id), "policy after a trusted player's edit");
+            Checks.assertValueEqual(policy, data.policy(id), "policy after a trusted player's edit");
             helper.assertTrue(guest.containerMenu == guest.inventoryMenu, "a non-owner's menu is closed");
 
             var menu = open(owner, terminal, 1);
             menu.edit(guest, trust);
-            helper.assertValueEqual(policy, data.policy(id), "policy after another player used the owner's menu");
+            Checks.assertValueEqual(policy, data.policy(id), "policy after another player used the owner's menu");
             owner.containerMenu = owner.inventoryMenu;
             menu.edit(owner, trust);
-            helper.assertValueEqual(policy, data.policy(id), "policy after an edit through a menu that is not open");
+            Checks.assertValueEqual(policy, data.policy(id), "policy after an edit through a menu that is not open");
 
             owner.containerMenu = menu;
             owner.setPos(Vec3.atCenterOf(position.offset(20, 0, 0)));
             menu.edit(owner, trust);
-            helper.assertValueEqual(policy, data.policy(id), "policy after an edit from out of reach");
+            Checks.assertValueEqual(policy, data.policy(id), "policy after an edit from out of reach");
             helper.assertTrue(owner.containerMenu == owner.inventoryMenu, "walking away closes the menu");
 
             owner.setPos(Vec3.atCenterOf(position));

@@ -6,5 +6,5 @@
     "b":{"item":"ae2:advanced_card"}
   },
   "pattern":["ab"],
-  "result":{"id":"ae2security:intrusion_alert_card","count":1}
+  "result":{"item":"ae2security:intrusion_alert_card","count":1}
 }

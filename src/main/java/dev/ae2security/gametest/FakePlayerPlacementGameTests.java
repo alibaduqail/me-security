@@ -17,10 +17,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** Machines must not become Security Terminal owners through normal item use. */
 @GameTestHolder(MESecurity.ID)
@@ -30,12 +30,12 @@ public final class FakePlayerPlacementGameTests {
 
     private FakePlayerPlacementGameTests() {}
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void fakePlayerCannotPlaceTerminalButPlayerCan(GameTestHelper helper) {
         var level = helper.getLevel();
         var pos = helper.absolutePos(CENTER);
         var machine = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "deployer"));
-        var real = helper.makeMockServerPlayerInLevel();
+        var real = Checks.mockServerPlayer(helper);
         // Keep the connection but leave the broadcast list, or concurrent tests send AE2 packets to it.
         level.getServer().getPlayerList().remove(real);
         real.setPos(Vec3.atCenterOf(pos).add(6, 0, 6));
@@ -48,7 +48,7 @@ public final class FakePlayerPlacementGameTests {
 
         var denied = new ItemStack(MESecurity.TERMINAL_ITEM.get());
         var result = denied.getItem().useOn(new UseOnContext(level, machine, InteractionHand.MAIN_HAND, denied, hit));
-        helper.assertValueEqual(InteractionResult.FAIL, result, "a fake player must not place a Security Terminal");
+        Checks.assertValueEqual(InteractionResult.FAIL, result, "a fake player must not place a Security Terminal");
         helper.assertTrue(denied.getCount() == 1, "the denied terminal item is not consumed");
         helper.assertTrue(PartHelper.getPart(level, pos, Direction.UP) == null, "no terminal part may exist");
 

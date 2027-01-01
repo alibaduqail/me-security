@@ -21,9 +21,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Pins how a terminal's remembered chunk footprint follows its network: chunks the network has provably
@@ -42,7 +42,7 @@ public final class FootprintGameTests {
      * A cable run into the next chunk is recorded, then removed. Once that chunk has stayed loaded without
      * the run, it is forgotten, and a piece split off later is released on the remaining footprint alone.
      */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 700)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 700)
     public static void removedRunIsForgottenAndLaterSplitReleases(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "FootprintRunOwner"));
@@ -69,7 +69,7 @@ public final class FootprintGameTests {
         helper.runAfterDelay(20, () -> {
             helper.assertTrue(PartHelper.getPart(level, far, null).getGridNode().getGrid()
                     == terminal.getGridNode().getGrid(), "the run reaches the terminal's grid");
-            helper.assertValueEqual(Set.of(home, away), data.footprint(id), "the run's chunk is remembered");
+            Checks.assertValueEqual(Set.of(home, away), data.footprint(id), "the run's chunk is remembered");
             level.destroyBlock(far, false);
             placed.remove(far);
             helper.assertTrue(level.getBlockState(far).isAir(), "the run's last cable is removed");
@@ -84,15 +84,15 @@ public final class FootprintGameTests {
                     + SecuritySavedData.chunkReady(level.getServer(), home) + " far=" + level.getBlockState(far), () -> {
                 helper.assertTrue(level.getServer().getTickCount() - removedAt > 40,
                         "the chunk is not forgotten before it has stayed ready for the settle time");
-                helper.assertValueEqual(Set.of(home), data.footprint(id),
+                Checks.assertValueEqual(Set.of(home), data.footprint(id),
                         "a chunk that stayed loaded without the network is forgotten");
                 var remote = PartHelper.getPart(level, base.above(2), null);
                 level.destroyBlock(base.above(), false);
                 placed.remove(base.above());
-                helper.assertValueEqual(AccessDecision.DENIED, security(remote).check(guest, Permission.VIEW, false),
+                Checks.assertValueEqual(AccessDecision.DENIED, security(remote).check(guest, Permission.VIEW, false),
                         "a split must initially retain conservative restrictions");
                 helper.runAfterDelay(12, () -> {
-                    helper.assertValueEqual(AccessDecision.ALLOW,
+                    Checks.assertValueEqual(AccessDecision.ALLOW,
                             security(remote).check(guest, Permission.VIEW, false),
                             "the split is verified without the forgotten chunk");
                     for (int i = placed.size() - 1; i >= 0; i--) level.destroyBlock(placed.get(i), false);
@@ -104,7 +104,7 @@ public final class FootprintGameTests {
     }
 
     /** A remembered chunk that is not loaded can never be checked, so it keeps a split piece protected. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 200)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 200)
     public static void unloadedRememberedChunkKeepsSplitProtected(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "FootprintUnloadedOwner"));
@@ -124,7 +124,7 @@ public final class FootprintGameTests {
             helper.destroyBlock(ORIGIN.above());
             helper.runAfterDelay(70, () -> {
                 helper.assertTrue(data.footprint(id).contains(unloaded), "an unloaded chunk is never forgotten");
-                helper.assertValueEqual(AccessDecision.DENIED, security(remote).check(guest, Permission.VIEW, false),
+                Checks.assertValueEqual(AccessDecision.DENIED, security(remote).check(guest, Permission.VIEW, false),
                         "a split that cannot be verified stays protected");
                 helper.destroyBlock(ORIGIN.above(2));
                 helper.destroyBlock(ORIGIN);
@@ -134,7 +134,7 @@ public final class FootprintGameTests {
     }
 
     /** A chunk in a dimension that no longer exists cannot hold a connection and must not block release. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void chunkInMissingDimensionIsForgotten(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "FootprintDimensionOwner"));
@@ -152,11 +152,11 @@ public final class FootprintGameTests {
                     "precondition: the missing dimension blocks proof while it is remembered");
             var remote = PartHelper.getPart(level, base.above(2), null);
             helper.destroyBlock(ORIGIN.above());
-            helper.assertValueEqual(AccessDecision.DENIED, security(remote).check(guest, Permission.VIEW, false),
+            Checks.assertValueEqual(AccessDecision.DENIED, security(remote).check(guest, Permission.VIEW, false),
                     "a split must initially retain conservative restrictions");
             helper.runAfterDelay(12, () -> {
                 helper.assertTrue(!data.footprint(id).contains(missing), "the missing dimension is forgotten");
-                helper.assertValueEqual(AccessDecision.ALLOW, security(remote).check(guest, Permission.VIEW, false),
+                Checks.assertValueEqual(AccessDecision.ALLOW, security(remote).check(guest, Permission.VIEW, false),
                         "the split is verified once the missing dimension is forgotten");
                 helper.destroyBlock(ORIGIN.above(2));
                 helper.destroyBlock(ORIGIN);

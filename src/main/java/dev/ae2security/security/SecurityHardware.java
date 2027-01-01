@@ -25,9 +25,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 /** Shared membership resolution for AE2 grid hardware, native or add-on, including non-exposed nodes. */
 public final class SecurityHardware {
@@ -173,16 +174,22 @@ public final class SecurityHardware {
                 && level.getBlockEntity(host.getBlockPos()) == host && !networks(host).protectedNetwork();
     }
 
+    private static boolean configures(ItemStack stack, Player player) {
+        // Sneak-using an upgrade card installs it directly, without opening a menu.
+        boolean upgrade = stack.getItem() instanceof UpgradeCardItem && InteractionUtil.isInAlternateUseMode(player);
+        return upgrade || stack.getItem() instanceof IMemoryCard || stack.getItem() instanceof IFacadeItem
+                || stack.getItem() instanceof ColorApplicatorItem
+                || InteractionUtil.canWrenchRotate(stack) || InteractionUtil.canWrenchDisassemble(stack);
+    }
+
     /** Runs before AE2's own tool-use event, including multipart memory-card operations. */
     public static void toolUse(PlayerInteractEvent.RightClickBlock event) {
         var player = event.getEntity();
         if (event.isCanceled() || event.getLevel().isClientSide()) return;
-        var stack = event.getItemStack();
-        // Sneak-using an upgrade card installs it directly, without opening a menu.
-        boolean upgrade = stack.getItem() instanceof UpgradeCardItem && InteractionUtil.isInAlternateUseMode(player);
-        if (!(upgrade || stack.getItem() instanceof IMemoryCard || stack.getItem() instanceof IFacadeItem
-                || stack.getItem() instanceof ColorApplicatorItem
-                || InteractionUtil.canWrenchRotate(stack) || InteractionUtil.canWrenchDisassemble(stack))) return;
+        // AE2 15 applies the memory card or wrench in the main hand whichever hand was used, so an off-hand click
+        // has to be judged by both.
+        var stack = configures(player.getMainHandItem(), player) ? player.getMainHandItem() : event.getItemStack();
+        if (!configures(stack, player)) return;
         if (!loaded(event.getLevel(), event.getPos())) return;
         var host = event.getLevel().getBlockEntity(event.getPos());
         boolean allowed;

@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[4,)"
+loaderVersion="[47,)"
 license="LGPL-3.0-or-later"
 
 [[mods]]
@@ -9,40 +9,37 @@ displayName="ME Security"
 logoFile="icon.png"
 description='''Private ME networks with UUID-based ownership and individual access permissions.'''
 
-[[mixins]]
-config="ae2security.mixins.json"
-
 [[dependencies.ae2security]]
 modId="minecraft"
-type="required"
-versionRange="[1.21.1]"
+mandatory=true
+versionRange="[1.20.1]"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.ae2security]]
-modId="neoforge"
-type="required"
-versionRange="[21.1.250,)"
+modId="forge"
+mandatory=true
+versionRange="[47.1.3,48)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.ae2security]]
 modId="ae2"
-type="required"
-versionRange="[19.2.20]"
+mandatory=true
+versionRange="[15.4.10,15.4.12]"
 ordering="AFTER"
 side="BOTH"
 
 [[dependencies.ae2security]]
 modId="guideme"
-type="required"
-versionRange="[21.1.1,)"
+mandatory=true
+versionRange="[20.1.7,20.2.0)"
 ordering="AFTER"
 side="BOTH"
 
 [[dependencies.ae2security]]
 modId="ae2wtlib"
-type="optional"
-versionRange="[19.5.1,19.7)"
+mandatory=false
+versionRange="[15.3.3-forge]"
 ordering="AFTER"
 side="BOTH"

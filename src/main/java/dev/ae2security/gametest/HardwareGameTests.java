@@ -8,10 +8,9 @@ import appeng.api.parts.PartHelper;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.StorageCells;
 import appeng.api.util.AEColor;
-import appeng.block.crafting.AbstractCraftingUnitBlock;
 import appeng.blockentity.AEBaseInvBlockEntity;
 import appeng.blockentity.storage.DriveBlockEntity;
-import appeng.blockentity.storage.MEChestBlockEntity;
+import appeng.blockentity.storage.ChestBlockEntity;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
 import appeng.core.definitions.AEParts;
@@ -40,10 +39,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.items.IItemHandler;
 
 /** Exercises native mutation boundaries and conservation, rather than only the policy helpers. */
 @GameTestHolder(MESecurity.ID)
@@ -76,14 +75,14 @@ public final class HardwareGameTests {
         return cell;
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void terminalViewCellsRequireBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
         var owner = player(level, "FilterOwner", center);
         var guest = player(level, "FilterGuest", center);
         var terminal = terminal(level, center, owner);
-        var storageTerminal = PartHelper.setPart(level, center, Direction.SOUTH, owner, AEParts.TERMINAL.get());
+        var storageTerminal = PartHelper.setPart(level, center, Direction.SOUTH, owner, AEParts.TERMINAL.asItem());
         helper.runAfterDelay(20, () -> {
             var data = SecuritySavedData.get(level.getServer());
             var id = terminal.terminalId();
@@ -98,7 +97,10 @@ public final class HardwareGameTests {
             helper.assertTrue(menu.getCarried().isEmpty() && storageTerminal.getViewCellStorage().getStackInSlot(0) == cell,
                     "View cannot remove a physical filter cell from shared terminal hardware");
             menu.quickMoveStack(guest, slot.index);
-            helper.assertValueEqual(0, guest.getInventory().countItem(cell.getItem()), "View cannot quick-move terminal filter cells");
+            Checks.assertValueEqual(0, guest.getInventory().countItem(cell.getItem()), "View cannot quick-move terminal filter cells");
+            menu.doAction(guest, appeng.helpers.InventoryAction.MOVE_REGION, slot.index, 0);
+            Checks.assertValueEqual(0, guest.getInventory().countItem(cell.getItem()),
+                    "AE2's move-region action cannot empty them either");
             data.update(id, data.policy(id).trust(owner.getUUID(), guest.getUUID(), Permission.BUILD.bit()));
             menu.clicked(slot.index, 0, ClickType.PICKUP, guest);
             helper.assertTrue(menu.getCarried().is(cell.getItem()), "Build permits removing the terminal filter cell");
@@ -112,7 +114,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void terminalBlockEntityReloadPreservesOwnership(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -126,15 +128,15 @@ public final class HardwareGameTests {
             data.update(id, data.policy(id).trust(owner.getUUID(), guest.getUUID(), Permission.EXTRACT.bit()));
             var host = terminal.getBlockEntity();
             var state = host.getBlockState();
-            var saved = host.saveWithFullMetadata(level.registryAccess());
+            var saved = host.saveWithFullMetadata();
             level.removeBlockEntity(center);
             helper.assertFalse(data.retired(id), "unloading a terminal is not removal");
-            var restored = BlockEntity.loadStatic(center, state, saved, level.registryAccess());
+            var restored = BlockEntity.loadStatic(center, state, saved);
             helper.assertTrue(restored != null, "serialized cable bus must load");
             level.setBlockEntity(restored);
             helper.runAfterDelay(10, () -> {
                 var reloaded = (SecurityTerminalPart) PartHelper.getPart(level, center, Direction.UP);
-                helper.assertValueEqual(id, reloaded.terminalId(), "reload preserves terminal identity");
+                Checks.assertValueEqual(id, reloaded.terminalId(), "reload preserves terminal identity");
                 helper.assertTrue(data.policy(id).isOwner(owner.getUUID()), "reload preserves owner");
                 helper.assertTrue(data.policy(id).allows(guest.getUUID(), Permission.EXTRACT), "reload preserves trusted permissions");
                 helper.assertFalse(guest.gameMode.destroyBlock(center.east()), "reloaded grid still protects ordinary hardware");
@@ -150,7 +152,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void nativeHardwareAndRevokedDriveActions(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -176,7 +178,7 @@ public final class HardwareGameTests {
                 helper.assertFalse(guest.gameMode.destroyBlock(pos), "network permissions cannot mine ordinary hardware");
                 var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
                 guest.setShiftKeyDown(true);
-                helper.assertValueEqual(InteractionResult.FAIL,
+                Checks.assertValueEqual(InteractionResult.FAIL,
                         appeng.hooks.WrenchHook.onPlayerUseBlock(guest, level, InteractionHand.MAIN_HAND, hit),
                         "network permissions cannot dismantle ordinary hardware");
                 var state = level.getBlockState(pos);
@@ -194,13 +196,13 @@ public final class HardwareGameTests {
             for (var mode : List.of(ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.SWAP, ClickType.THROW, ClickType.PICKUP_ALL)) {
                 menu.clicked(0, 0, mode, guest);
                 helper.assertTrue(menu.getCarried().isEmpty()
-                                && ItemStack.isSameItemSameComponents(cell, drive.getInternalInventory().getStackInSlot(0)),
+                                && ItemStack.isSameItemSameTags(cell, drive.getInternalInventory().getStackInSlot(0)),
                         "revoked Build must reject " + mode + " on an already open drive");
             }
             menu.quickMoveStack(guest, 0);
             var hotbar = menu.getSlots(appeng.menu.SlotSemantics.PLAYER_HOTBAR).iterator().next();
             menu.swapSlotContents(0, hotbar.index);
-            helper.assertValueEqual(0, guest.getInventory().countItem(cell.getItem()), "direct quick-move and swaps cannot steal cells");
+            Checks.assertValueEqual(0, guest.getInventory().countItem(cell.getItem()), "direct quick-move and swaps cannot steal cells");
             menu.setCarried(cell.copy());
             menu.clicked(-999, 0, ClickType.QUICK_CRAFT, guest);
             menu.clicked(1, 1, ClickType.QUICK_CRAFT, guest);
@@ -215,7 +217,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void wirelessCollectionAndShortcutRange(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -238,20 +240,20 @@ public final class HardwareGameTests {
             appeng.items.tools.powered.WirelessTerminalItem.LINKABLE_HANDLER.link(stack,
                     net.minecraft.core.GlobalPos.of(level.dimension(), center.south()));
             guest.getInventory().setItem(0, stack);
-            var host = item.getMenuHost(guest, appeng.menu.locator.MenuLocators.forInventorySlot(0), null);
-            helper.assertTrue(host.getLinkStatus().connected(), "wireless fixture must have a powered, paired access point in range");
+            var host = (appeng.helpers.WirelessTerminalMenuHost) item.getMenuHost(guest, 0, stack, null);
+            helper.assertTrue(host.rangeCheck(), "wireless fixture must have a powered, paired access point in range");
             var storage = new PlayerMenuStorage(host.getInventory(), host, guest);
             var diamond = AEItemKey.of(Items.DIAMOND);
             var source = IActionSource.ofPlayer(guest);
-            helper.assertValueEqual(0L, storage.extract(diamond, 1, Actionable.MODULATE, source),
+            Checks.assertValueEqual(0L, storage.extract(diamond, 1, Actionable.MODULATE, source),
                     "pairing, Craft and Collect do not grant general extraction");
             data.recordCraftedOutput(id, guest.getUUID(), new appeng.api.stacks.GenericStack(diamond, 3));
-            helper.assertValueEqual(1L, storage.extract(diamond, 1, Actionable.MODULATE, source), "wireless permits owned craft output");
-            helper.assertValueEqual(2L, data.craftedAmount(id, guest.getUUID(), diamond), "wireless partial collection charges exactly once");
+            Checks.assertValueEqual(1L, storage.extract(diamond, 1, Actionable.MODULATE, source), "wireless permits owned craft output");
+            Checks.assertValueEqual(2L, data.craftedAmount(id, guest.getUUID(), diamond), "wireless partial collection charges exactly once");
             data.update(id, data.policy(id).remove(owner.getUUID(), guest.getUUID()));
-            helper.assertValueEqual(0L, storage.extract(diamond, 1, Actionable.MODULATE, source), "wireless rechecks revoked trust");
+            Checks.assertValueEqual(0L, storage.extract(diamond, 1, Actionable.MODULATE, source), "wireless rechecks revoked trust");
 
-            if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
+            if (net.minecraftforge.fml.ModList.get().isLoaded("ae2wtlib")) {
                 stack = AEItems.WIRELESS_CRAFTING_TERMINAL.stack();
                 item = (appeng.items.tools.powered.WirelessTerminalItem) stack.getItem();
                 item.injectAEPower(stack, 10000, Actionable.MODULATE);
@@ -263,10 +265,9 @@ public final class HardwareGameTests {
                 data.update(id, data.policy(id).trust(owner.getUUID(), guest.getUUID(),
                         Permission.INSERT.bit() | Permission.EXTRACT.bit()));
                 try {
-                    var components = Class.forName("de.mari_023.ae2wtlib.api.AE2wtlibComponents");
-                    @SuppressWarnings("unchecked")
-                    var pickBlock = (net.minecraft.core.component.DataComponentType<Boolean>) components.getField("PICK_BLOCK").get(null);
-                    stack.set(pickBlock, true);
+                    Class.forName("de.mari_023.ae2wtlib.terminal.ItemWT")
+                            .getMethod("setBoolean", ItemStack.class, boolean.class, String.class)
+                            .invoke(null, stack, true, "pick_block");
                     var handlerClass = Class.forName("de.mari_023.ae2wtlib.wct.CraftingTerminalHandler");
                     var handler = handlerClass.getMethod("getCraftingTerminalHandler", net.minecraft.world.entity.player.Player.class)
                             .invoke(null, guest);
@@ -275,8 +276,8 @@ public final class HardwareGameTests {
                             .getMethod("pickBlock", ServerPlayer.class, ItemStack.class);
                     guest.setPos(Vec3.atCenterOf(center.east(128)));
                     pick.invoke(null, guest, new ItemStack(Items.DIAMOND));
-                    helper.assertValueEqual(0, guest.getInventory().countItem(Items.DIAMOND), "cached wireless shortcuts must recheck range");
-                    helper.assertValueEqual(1, guest.getInventory().countItem(Items.IRON_INGOT), "out-of-range shortcut preserves the replaced hotbar item");
+                    Checks.assertValueEqual(0, guest.getInventory().countItem(Items.DIAMOND), "cached wireless shortcuts must recheck range");
+                    Checks.assertValueEqual(1, guest.getInventory().countItem(Items.IRON_INGOT), "out-of-range shortcut preserves the replaced hotbar item");
                     guest.setPos(Vec3.atCenterOf(center));
                     pick.invoke(null, guest, new ItemStack(Items.DIAMOND));
                     helper.assertTrue(guest.getInventory().countItem(Items.DIAMOND) > 0, "nearby optional wireless shortcut still works");
@@ -288,33 +289,33 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void p2pAttunementRequiresBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
         var owner = player(level, "AttunementOwner", center);
         var guest = player(level, "AttunementGuest", center);
         var terminal = terminal(level, center, owner);
-        var tunnel = PartHelper.setPart(level, center, Direction.SOUTH, owner, AEParts.ME_P2P_TUNNEL.get());
+        var tunnel = PartHelper.setPart(level, center, Direction.SOUTH, owner, AEParts.ME_P2P_TUNNEL.asItem());
         helper.runAfterDelay(20, () -> {
             var trigger = new ItemStack(Items.CHEST);
             var replacement = appeng.api.features.P2PTunnelAttunement.getTunnelPartByTriggerItem(trigger);
-            helper.assertTrue(replacement.is(AEParts.ITEM_P2P_TUNNEL.get()), "fixture must attune an item tunnel");
-            tunnel.onUseItemOn(trigger, guest, InteractionHand.MAIN_HAND, Vec3.ZERO);
+            helper.assertTrue(replacement.is(AEParts.ITEM_P2P_TUNNEL.asItem()), "fixture must attune an item tunnel");
+            Checks.use(tunnel, guest, trigger);
             helper.assertTrue(tunnel.getHost().getPart(Direction.SOUTH) == tunnel,
                     "ordinary attunement items cannot replace a protected P2P part without Build");
-            helper.assertValueEqual(1, trigger.getCount(), "denied attunement conserves the held item");
+            Checks.assertValueEqual(1, trigger.getCount(), "denied attunement conserves the held item");
             var data = SecuritySavedData.get(level.getServer());
             data.update(terminal.terminalId(), data.policy(terminal.terminalId()).trust(owner.getUUID(),
                     guest.getUUID(), Permission.BUILD.bit()));
-            tunnel.onUseItemOn(trigger, guest, InteractionHand.MAIN_HAND, Vec3.ZERO);
-            helper.assertTrue(PartHelper.getPart(level, center, Direction.SOUTH).getPartItem() == AEParts.ITEM_P2P_TUNNEL.get(),
+            Checks.use(tunnel, guest, trigger);
+            helper.assertTrue(PartHelper.getPart(level, center, Direction.SOUTH).getPartItem() == AEParts.ITEM_P2P_TUNNEL.asItem(),
                     "Build allows native P2P attunement");
             helper.succeed();
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void p2pAttunementChecksNewOutwardConnection(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -322,75 +323,77 @@ public final class HardwareGameTests {
         var guest = player(level, "OutwardGuest", center);
         var terminal = terminal(level, center, owner);
         PartHelper.setPart(level, center.east(), null, guest, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
-        var tunnel = PartHelper.setPart(level, center.east(), Direction.WEST, guest, AEParts.ITEM_P2P_TUNNEL.get());
+        var tunnel = PartHelper.setPart(level, center.east(), Direction.WEST, guest, AEParts.ITEM_P2P_TUNNEL.asItem());
         helper.runAfterDelay(20, () -> {
             helper.assertTrue(tunnel.getGridNode().getGrid() != terminal.getGridNode().getGrid(),
                     "item tunnel fixture starts on a public transport grid");
             var trigger = AEParts.GLASS_CABLE.stack(AEColor.TRANSPARENT, 1);
             helper.assertTrue(appeng.api.features.P2PTunnelAttunement.getTunnelPartByTriggerItem(trigger)
-                    .is(AEParts.ME_P2P_TUNNEL.get()), "fixture must attune an ME tunnel");
-            tunnel.onUseItemOn(trigger, guest, InteractionHand.MAIN_HAND, Vec3.ZERO);
+                    .is(AEParts.ME_P2P_TUNNEL.asItem()), "fixture must attune an ME tunnel");
+            Checks.use(tunnel, guest, trigger);
             helper.assertTrue(PartHelper.getPart(level, center.east(), Direction.WEST) == tunnel,
                     "attunement must authorize the new outward grid before replacing the public tunnel");
-            tunnel.onUseItemOn(trigger, owner, InteractionHand.MAIN_HAND, Vec3.ZERO);
-            helper.assertTrue(PartHelper.getPart(level, center.east(), Direction.WEST).getPartItem() == AEParts.ME_P2P_TUNNEL.get(),
+            Checks.use(tunnel, owner, trigger);
+            helper.assertTrue(PartHelper.getPart(level, center.east(), Direction.WEST).getPartItem() == AEParts.ME_P2P_TUNNEL.asItem(),
                     "owner of the outward grid may attune the public tunnel");
             helper.succeed();
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void monitorConfigurationPreservesPermittedTransfers(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
         var owner = player(level, "MonitorOwner", center);
         var guest = player(level, "MonitorGuest", center);
         var terminal = terminal(level, center, owner);
-        var monitor = PartHelper.setPart(level, center, Direction.SOUTH, owner, AEParts.CONVERSION_MONITOR.get());
+        var monitor = PartHelper.setPart(level, center, Direction.SOUTH, owner, AEParts.CONVERSION_MONITOR.asItem());
         level.setBlockAndUpdate(center.below(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
         level.setBlockAndUpdate(center.east(), AEBlocks.DRIVE.block().defaultBlockState());
         helper.runAfterDelay(20, () -> {
             var drive = (DriveBlockEntity) level.getBlockEntity(center.east());
             drive.getInternalInventory().setItemDirect(0, filledCell());
             helper.assertTrue(monitor.getMainNode().isActive(), "monitor fixture must be active");
-            monitor.onUseItemOn(new ItemStack(Items.DIAMOND), guest, InteractionHand.MAIN_HAND, Vec3.ZERO);
+            Checks.use(monitor, guest, new ItemStack(Items.DIAMOND));
             helper.assertTrue(monitor.getDisplayed() == null, "setting a monitor display requires Build");
-            monitor.onUseItemOn(new ItemStack(Items.DIAMOND), owner, InteractionHand.MAIN_HAND, Vec3.ZERO);
-            helper.assertValueEqual(AEItemKey.of(Items.DIAMOND), monitor.getDisplayed(), "owner may configure monitor");
+            Checks.use(monitor, owner, new ItemStack(Items.DIAMOND));
+            Checks.assertValueEqual(AEItemKey.of(Items.DIAMOND), monitor.getDisplayed(), "owner may configure monitor");
             guest.setShiftKeyDown(true);
-            monitor.onUseWithoutItem(guest, Vec3.ZERO);
+            Checks.sneakUseEmptyHanded(monitor, guest);
             helper.assertFalse(monitor.isLocked(), "changing a monitor lock requires Build");
             var data = SecuritySavedData.get(level.getServer());
             data.update(terminal.terminalId(), data.policy(terminal.terminalId()).trust(owner.getUUID(),
                     guest.getUUID(), Permission.BUILD.bit()));
-            monitor.onUseWithoutItem(guest, Vec3.ZERO);
+            Checks.sneakUseEmptyHanded(monitor, guest);
             helper.assertTrue(monitor.isLocked(), "Build allows locking a monitor");
             guest.setShiftKeyDown(false);
             data.update(terminal.terminalId(), data.policy(terminal.terminalId()).trust(owner.getUUID(),
                     guest.getUUID(), Permission.INSERT.bit() | Permission.EXTRACT.bit()));
             var deposit = new ItemStack(Items.DIAMOND, 4);
-            monitor.onUseItemOn(deposit, guest, InteractionHand.MAIN_HAND, Vec3.ZERO);
+            Checks.use(monitor, guest, deposit);
             helper.assertTrue(deposit.isEmpty(), "Insert without Build permits conversion-monitor deposits");
             monitor.onShiftClicked(guest, Vec3.ZERO);
-            helper.assertValueEqual(1, guest.getInventory().countItem(Items.DIAMOND),
+            Checks.assertValueEqual(1, guest.getInventory().countItem(Items.DIAMOND),
                     "Extract without Build permits conversion-monitor withdrawals");
             var hit = new BlockHitResult(Vec3.atCenterOf(center).add(0, 0, .49), Direction.SOUTH, center, false);
             guest.setPos(Vec3.atCenterOf(center.east(64)));
-            new appeng.core.network.serverbound.PartLeftClickPacket(hit, true).handleOnServer(guest);
-            helper.assertValueEqual(1, guest.getInventory().countItem(Items.DIAMOND),
+            Checks.receive(guest, new appeng.core.sync.packets.PartLeftClickPacket(hit, true),
+                    appeng.core.sync.packets.PartLeftClickPacket::new);
+            Checks.assertValueEqual(1, guest.getInventory().countItem(Items.DIAMOND),
                     "a forged distant part packet cannot bypass normal interaction range");
             guest.setPos(Vec3.atCenterOf(center));
-            new appeng.core.network.serverbound.PartLeftClickPacket(hit, true).handleOnServer(guest);
-            helper.assertValueEqual(2, guest.getInventory().countItem(Items.DIAMOND),
+            Checks.receive(guest, new appeng.core.sync.packets.PartLeftClickPacket(hit, true),
+                    appeng.core.sync.packets.PartLeftClickPacket::new);
+            Checks.assertValueEqual(2, guest.getInventory().countItem(Items.DIAMOND),
                     "nearby part packets retain permitted extraction");
             guest.setShiftKeyDown(true);
-            monitor.onUseWithoutItem(guest, Vec3.ZERO);
+            Checks.sneakUseEmptyHanded(monitor, guest);
             helper.assertTrue(monitor.isLocked(), "revoked Build cannot unlock a monitor");
             helper.succeed();
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void facadePlacementRequiresBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -398,34 +401,34 @@ public final class HardwareGameTests {
         var guest = player(level, "FacadeGuest", center);
         var terminal = terminal(level, center, owner);
         helper.runAfterDelay(20, () -> {
-            var facade = AEItems.FACADE.get().createFacadeForItem(new ItemStack(Blocks.STONE), false);
+            var facade = AEItems.FACADE.asItem().createFacadeForItem(new ItemStack(Blocks.STONE), false);
             helper.assertFalse(facade.isEmpty(), "fixture must contain a valid facade");
             var hit = new BlockHitResult(Vec3.atCenterOf(center).add(.1, 0, 0), Direction.EAST, center, false);
             guest.setItemInHand(InteractionHand.MAIN_HAND, facade);
-            var denied = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
+            var denied = new net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
                     guest, InteractionHand.MAIN_HAND, center, hit);
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(denied);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(denied);
             if (!denied.isCanceled()) facade.getItem().onItemUseFirst(facade,
                     new UseOnContext(level, guest, InteractionHand.MAIN_HAND, facade, hit));
             helper.assertTrue(terminal.getHost().getFacadeContainer().getFacade(Direction.EAST) == null,
                     "a facade cannot reconfigure a protected cable without Build");
-            helper.assertValueEqual(1, facade.getCount(), "denied facade placement conserves the item");
+            Checks.assertValueEqual(1, facade.getCount(), "denied facade placement conserves the item");
             var data = SecuritySavedData.get(level.getServer());
             data.update(terminal.terminalId(), data.policy(terminal.terminalId()).trust(owner.getUUID(),
                     guest.getUUID(), Permission.BUILD.bit()));
-            var allowed = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
+            var allowed = new net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
                     guest, InteractionHand.MAIN_HAND, center, hit);
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(allowed);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(allowed);
             helper.assertFalse(allowed.isCanceled(), "Build allows the facade placement event");
             facade.getItem().onItemUseFirst(facade, new UseOnContext(level, guest, InteractionHand.MAIN_HAND, facade, hit));
             helper.assertTrue(terminal.getHost().getFacadeContainer().getFacade(Direction.EAST) != null,
                     "Build allows facade installation");
-            helper.assertValueEqual(0, facade.getCount(), "successful facade placement consumes one item");
+            Checks.assertValueEqual(0, facade.getCount(), "successful facade placement consumes one item");
             helper.succeed();
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void conflictOwnerCanWrenchOwnTerminalThroughEvent(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -434,14 +437,14 @@ public final class HardwareGameTests {
         var first = terminal(level, center, owner);
         PartHelper.setPart(level, center, Direction.SOUTH, other, MESecurity.TERMINAL_ITEM.get());
         helper.runAfterDelay(20, () -> {
-            helper.assertValueEqual(2, first.getGridNode().getGrid().getService(ISecurityGrid.class).terminalIds().size(),
+            Checks.assertValueEqual(2, first.getGridNode().getGrid().getService(ISecurityGrid.class).terminalIds().size(),
                     "fixture must create a terminal conflict");
             owner.setShiftKeyDown(true);
             owner.setItemInHand(InteractionHand.MAIN_HAND, AEItems.CERTUS_QUARTZ_WRENCH.stack());
             var hit = new BlockHitResult(Vec3.atCenterOf(center).add(0, .49, 0), Direction.UP, center, false);
-            var event = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
+            var event = new net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
                     owner, InteractionHand.MAIN_HAND, center, hit);
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
             helper.assertTrue(PartHelper.getPart(level, center, Direction.UP) == null,
                     "owner must recover from conflict through the normal wrench event");
             helper.assertTrue(SecuritySavedData.get(level.getServer()).retired(first.terminalId()),
@@ -452,7 +455,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 120)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 120)
     public static void ordinaryDriveMiningWrenchAndMenus(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -479,15 +482,15 @@ public final class HardwareGameTests {
                 guest.setItemInHand(InteractionHand.MAIN_HAND, AEItems.CERTUS_QUARTZ_WRENCH.stack());
                 guest.setShiftKeyDown(true);
                 var hit = new BlockHitResult(Vec3.atCenterOf(drivePos), Direction.WEST, drivePos, false);
-                helper.assertValueEqual(InteractionResult.FAIL, appeng.hooks.WrenchHook.onPlayerUseBlock(guest, level,
+                Checks.assertValueEqual(InteractionResult.FAIL, appeng.hooks.WrenchHook.onPlayerUseBlock(guest, level,
                         InteractionHand.MAIN_HAND, hit), "native wrench path must reject outsiders");
-                helper.assertTrue(ItemStack.isSameItemSameComponents(cell, drive.getInternalInventory().getStackInSlot(0)), "denied removal preserves cell contents");
-                helper.assertFalse(SecurityAccess.opening(guest, drive, ResourceLocation.parse("ae2:drive")), "drive menu requires Build");
-                helper.assertTrue(SecurityAccess.opening(builder, drive, ResourceLocation.parse("ae2:drive")), "Build permits drive menu without Extract");
+                helper.assertTrue(ItemStack.isSameItemSameTags(cell, drive.getInternalInventory().getStackInSlot(0)), "denied removal preserves cell contents");
+                helper.assertFalse(SecurityAccess.opening(guest, drive, new ResourceLocation("ae2:drive")), "drive menu requires Build");
+                helper.assertTrue(SecurityAccess.opening(builder, drive, new ResourceLocation("ae2:drive")), "Build permits drive menu without Extract");
                 var menu = new DriveMenu(81, builder.getInventory(), drive);
                 builder.containerMenu = menu;
                 menu.clicked(0, 0, ClickType.PICKUP, builder);
-                helper.assertTrue(ItemStack.isSameItemSameComponents(cell, menu.getCarried()), "Build may manually collect a filled cell");
+                helper.assertTrue(ItemStack.isSameItemSameTags(cell, menu.getCarried()), "Build may manually collect a filled cell");
                 menu.clicked(0, 0, ClickType.PICKUP, builder);
                 helper.assertTrue(menu.getCarried().isEmpty(), "manual replacement must conserve the cell");
                 builder.setPos(Vec3.atCenterOf(drivePos).add(8.01, 0, 0));
@@ -499,9 +502,9 @@ public final class HardwareGameTests {
                 builder.setShiftKeyDown(true);
                 helper.assertTrue(appeng.hooks.WrenchHook.onPlayerUseBlock(builder, level, InteractionHand.MAIN_HAND, hit).consumesAction(), "Build allows native dismantling");
                 helper.assertTrue(level.isEmptyBlock(drivePos), "authorized dismantling removes drive");
-                helper.assertValueEqual(1, builder.getInventory().countItem(cell.getItem()), "dismantling returns exactly one cell");
+                Checks.assertValueEqual(1, builder.getInventory().countItem(cell.getItem()), "dismantling returns exactly one cell");
                 var recovered = builder.getInventory().items.stream().filter(stack -> stack.is(cell.getItem())).findFirst().orElseThrow();
-                helper.assertTrue(ItemStack.isSameItemSameComponents(cell, recovered), "recovered cell retains contents");
+                helper.assertTrue(ItemStack.isSameItemSameTags(cell, recovered), "recovered cell retains contents");
                 helper.assertFalse(guest.gameMode.destroyBlock(center), "terminal-containing block remains owner-only");
                 builder.containerMenu = builder.inventoryMenu;
                 helper.succeed();
@@ -509,28 +512,28 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 120)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 120)
     public static void cachedCellHandlersFollowProtectionOnEveryFace(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
         var owner = player(level, "CellAutomationOwner", center);
         PartHelper.setPart(level, center, null, owner, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
         var positions = List.of(center.east(), center.west(), center.south(), center.north());
-        var blocks = List.of(AEBlocks.DRIVE.block(), AEBlocks.ME_CHEST.block(), AEBlocks.IO_PORT.block(), AEBlocks.SPATIAL_IO_PORT.block());
+        var blocks = List.of(AEBlocks.DRIVE.block(), AEBlocks.CHEST.block(), AEBlocks.IO_PORT.block(), AEBlocks.SPATIAL_IO_PORT.block());
         for (int i = 0; i < blocks.size(); i++) level.setBlockAndUpdate(positions.get(i), blocks.get(i).defaultBlockState());
         helper.runAfterDelay(20, () -> {
             var hosts = positions.stream().map(pos -> (AEBaseInvBlockEntity) level.getBlockEntity(pos)).toList();
             var handlers = new ArrayList<IItemHandler>();
             for (var host : hosts) {
-                host.getInternalInventory().setItemDirect(host instanceof MEChestBlockEntity ? 1 : 0,
+                host.getInternalInventory().setItemDirect(host instanceof ChestBlockEntity ? 1 : 0,
                         host instanceof appeng.blockentity.spatial.SpatialIOPortBlockEntity ? AEItems.SPATIAL_CELL2.stack() : filledCell());
                 for (var side : Direction.values()) {
-                    var handler = host.getExposedItemHandler(side);
+                    var handler = exposed(host, side);
                     if (handler != null) handlers.add(handler);
                 }
-                handlers.add(host.getExposedItemHandler(null));
+                handlers.add(exposed(host, null));
             }
-            var cachedDrive = hosts.getFirst().getExposedItemHandler(null);
+            var cachedDrive = exposed(hosts.get(0), null);
             helper.assertFalse(cachedDrive.extractItem(0, 1, true).isEmpty(), "public cells support simulated machine extraction");
             var terminal = PartHelper.setPart(level, center, Direction.UP, owner, MESecurity.TERMINAL_ITEM.get());
             helper.runAfterDelay(20, () -> {
@@ -541,13 +544,13 @@ public final class HardwareGameTests {
                         helper.assertTrue(handler.extractItem(slot, 1, false).isEmpty(), "cached actual extraction cannot remove a cell");
                     }
                 }
-                var chest = (MEChestBlockEntity) hosts.get(1);
+                var chest = (ChestBlockEntity) hosts.get(1);
                 chest.injectAEPower(1000, Actionable.MODULATE);
-                var input = chest.getExposedItemHandler(chest.getFront().getOpposite());
+                var input = exposed(chest, chest.getFront().getOpposite());
                 helper.assertTrue(input.insertItem(0, new ItemStack(Items.IRON_INGOT), false).isEmpty(), "ordinary chest input automation must remain available");
                 helper.assertFalse(cachedDrive.insertItem(1, filledCell(), true).isEmpty(), "protected simulated disk insertion is denied");
                 helper.assertFalse(cachedDrive.insertItem(1, filledCell(), false).isEmpty(), "protected disk insertion is denied");
-                helper.assertValueEqual(1, hosts.getFirst().getInternalInventory().getStackInSlot(0).getCount(), "cached attempts preserve the installed cell");
+                Checks.assertValueEqual(1, hosts.get(0).getInternalInventory().getStackInSlot(0).getCount(), "cached attempts preserve the installed cell");
                 var hit = new BlockHitResult(Vec3.atCenterOf(center).add(0, .49, 0), Direction.UP, center, false);
                 ((appeng.blockentity.networking.CableBusBlockEntity) level.getBlockEntity(center)).disassembleWithWrench(owner, level, hit, ItemStack.EMPTY);
                 helper.assertTrue(SecuritySavedData.get(level.getServer()).retired(terminal.terminalId()), "owner removal retires the policy");
@@ -560,7 +563,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void explosionsProtectHardwareAndWholeCableBus(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -581,8 +584,8 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 120)
-    public static void craftingCompletionAndUpgradeRequireBuild(GameTestHelper helper) {
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 120)
+    public static void craftingCompletionRequiresBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
         var owner = player(level, "CpuHardwareOwner", center);
@@ -596,18 +599,13 @@ public final class HardwareGameTests {
             helper.assertTrue(level.isEmptyBlock(unitPos.east()) && item.getCount() == 1, "denied CPU completion consumes nothing");
             helper.assertTrue(place(level, owner, new ItemStack(AEBlocks.CRAFTING_STORAGE_1K.block()), unitPos, Direction.EAST).consumesAction(), "owner may complete the CPU");
             helper.runAfterDelay(20, () -> {
-                var state = level.getBlockState(unitPos);
-                var component = AEItems.CELL_COMPONENT_1K.stack();
-                var hit = new BlockHitResult(Vec3.atCenterOf(unitPos), Direction.WEST, unitPos, false);
-                helper.assertFalse(((AbstractCraftingUnitBlock<?>) state.getBlock()).upgrade(component, state, level, unitPos, outsider, hit), "in-place upgrade cannot bypass Build");
-                helper.assertTrue(component.getCount() == 1 && level.getBlockState(unitPos) == state, "denied upgrade preserves hardware and component");
                 helper.assertFalse(outsider.gameMode.destroyBlock(unitPos), "every CPU member is protected");
                 helper.succeed();
             });
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 120)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 120)
     public static void quantumAndPylonCompletionCheckRemoteConnections(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -636,7 +634,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void chargerNeedsInsertAndExtract(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -651,9 +649,9 @@ public final class HardwareGameTests {
             var id = terminal.terminalId();
             var slot = ((AEBaseInvBlockEntity) level.getBlockEntity(pos)).getInternalInventory();
 
-            helper.assertValueEqual(2, clickCharger(level, stranger, pos, 2), "crystals the stranger still holds");
+            Checks.assertValueEqual(2, clickCharger(level, stranger, pos, 2), "crystals the stranger still holds");
             helper.assertTrue(slot.getStackInSlot(0).isEmpty(), "a stranger puts nothing in the charger");
-            helper.assertValueEqual(1, clickCharger(level, owner, pos, 2), "crystals the owner still holds");
+            Checks.assertValueEqual(1, clickCharger(level, owner, pos, 2), "crystals the owner still holds");
             helper.assertFalse(slot.getStackInSlot(0).isEmpty(), "the owner uses the charger as usual");
             clickCharger(level, stranger, pos, 0);
             clickCharger(level, stranger, pos, 1);
@@ -667,14 +665,14 @@ public final class HardwareGameTests {
             data.update(id, data.policy(id).trust(owner.getUUID(), trusted.getUUID(), Permission.EXTRACT.bit()));
             clickCharger(level, trusted, pos, 0);
             helper.assertTrue(slot.getStackInSlot(0).isEmpty(), "Extract takes the item out");
-            helper.assertValueEqual(2, clickCharger(level, trusted, pos, 2), "Extract does not put an item in");
+            Checks.assertValueEqual(2, clickCharger(level, trusted, pos, 2), "Extract does not put an item in");
             data.update(id, data.policy(id).trust(owner.getUUID(), trusted.getUUID(), Permission.INSERT.bit()));
-            helper.assertValueEqual(1, clickCharger(level, trusted, pos, 2), "Insert puts an item in");
+            Checks.assertValueEqual(1, clickCharger(level, trusted, pos, 2), "Insert puts an item in");
             helper.succeed();
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void aChargerOnAnUnprotectedNetworkWorksForEveryone(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -682,7 +680,7 @@ public final class HardwareGameTests {
         level.setBlockAndUpdate(center, AEBlocks.CHARGER.block().defaultBlockState());
         helper.runAfterDelay(20, () -> {
             var slot = ((AEBaseInvBlockEntity) level.getBlockEntity(center)).getInternalInventory();
-            helper.assertValueEqual(1, clickCharger(level, anyone, center, 2), "crystals left in hand");
+            Checks.assertValueEqual(1, clickCharger(level, anyone, center, 2), "crystals left in hand");
             clickCharger(level, anyone, center, 0);
             helper.assertTrue(slot.getStackInSlot(0).isEmpty(), "the crystal comes back out");
             helper.succeed();
@@ -698,5 +696,41 @@ public final class HardwareGameTests {
         int left = player.getMainHandItem().getCount();
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         return left;
+    }
+
+    /** AE2 15 applies the memory card in the main hand even to a click made with the off hand. */
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
+    public static void offHandClickCannotApplyTheMainHandMemoryCard(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var center = helper.absolutePos(CENTER);
+        var owner = player(level, "MemoryCardOwner", center);
+        var guest = player(level, "MemoryCardGuest", center);
+        var terminal = terminal(level, center, owner);
+        var bus = PartHelper.setPart(level, center, Direction.SOUTH, owner, AEParts.STORAGE_BUS.asItem());
+        helper.runAfterDelay(20, () -> {
+            var settings = new net.minecraft.nbt.CompoundTag();
+            bus.setPriority(5);
+            bus.exportSettings(appeng.util.SettingsFrom.MEMORY_CARD, settings);
+            bus.setPriority(0);
+            var card = AEItems.MEMORY_CARD.stack();
+            AEItems.MEMORY_CARD.asItem().setMemoryCardContents(card, AEParts.STORAGE_BUS.asItem().getDescriptionId(), settings);
+            guest.setItemInHand(InteractionHand.MAIN_HAND, card);
+            var hit = new BlockHitResult(Vec3.atCenterOf(center).add(0, 0, .45), Direction.SOUTH, center, false);
+            for (var hand : InteractionHand.values()) {
+                guest.gameMode.useItemOn(guest, level, guest.getItemInHand(hand), hand, hit);
+                Checks.assertValueEqual(0, bus.getPriority(), "the bus keeps its settings after a click with the " + hand);
+            }
+            var data = SecuritySavedData.get(level.getServer());
+            data.update(terminal.terminalId(), data.policy(terminal.terminalId()).trust(owner.getUUID(),
+                    guest.getUUID(), Permission.BUILD.bit()));
+            guest.gameMode.useItemOn(guest, level, ItemStack.EMPTY, InteractionHand.OFF_HAND, hit);
+            Checks.assertValueEqual(5, bus.getPriority(), "with Build the same off-hand click applies the card");
+            guest.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            helper.succeed();
+        });
+    }
+
+    private static IItemHandler exposed(BlockEntity host, Direction side) {
+        return host.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
     }
 }

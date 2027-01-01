@@ -13,7 +13,6 @@ import appeng.client.gui.style.BackgroundGenerator;
 import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.style.StyleManager;
-import appeng.client.gui.widgets.AE2Button;
 import appeng.client.gui.widgets.AETextField;
 import appeng.client.gui.widgets.OpenGuideButton;
 import appeng.client.gui.widgets.VerticalButtonBar;
@@ -26,6 +25,7 @@ import dev.ae2security.network.PlayerFilter;
 import dev.ae2security.network.PlayerSearchResult;
 import dev.ae2security.network.PolicyEditResult;
 import dev.ae2security.network.PolicySnapshot;
+import dev.ae2security.network.SecurityPayloads;
 import dev.ae2security.security.OwnershipConfirmation;
 import dev.ae2security.security.Permission;
 import guideme.GuidesCommon;
@@ -33,13 +33,13 @@ import guideme.PageAnchor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * The owner's management screen, laid out like an AE2 terminal: a framed AE2 background with
@@ -68,14 +68,14 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
 
     private AETextField search;
     private AETextField transferName;
-    private AE2Button trustButton;
+    private Button trustButton;
     private TransferTabButton transferTab;
     private TransferPopup popup;
     private PlayerPageScroll pageScroll;
     private DenialRowButton lastDenial;
     /** Drives the log one entry per notch, as the list's own scrollbar drives pages. */
     private PlayerPageScroll logScroll;
-    private AE2Button logBack;
+    private Button logBack;
     private AccessPanel access;
     private VerticalButtonBar toolbar;
 
@@ -118,7 +118,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
 
         var help = new OpenGuideButton(button -> {
             if (minecraft != null && minecraft.player != null) {
-                GuidesCommon.openGuide(minecraft.player, ResourceLocation.parse("ae2:guide"),
+                GuidesCommon.openGuide(minecraft.player, new ResourceLocation("ae2:guide"),
                         PageAnchor.page(MESecurity.id("security_terminal.md")));
             }
         });
@@ -176,8 +176,8 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
             permissionSwitches.put(permission, addRenderableWidget(toggle));
         }
 
-        trustButton = addRenderableWidget(new AE2Button(left, topPos + access.trustY(), width,
-                AccessPanel.BUTTON_HEIGHT, Component.empty(), button -> toggleTrust()));
+        trustButton = addRenderableWidget(Button.builder(Component.empty(), button -> toggleTrust())
+                .bounds(left, topPos + access.trustY(), width, AccessPanel.BUTTON_HEIGHT).build());
 
         lastDenial = addRenderableWidget(new DenialRowButton(style, leftPos + denialBox.getX(),
                 topPos + denialBox.getY(), denialBox.getWidth(), denialBox.getHeight(), true, entry -> openLog(true)));
@@ -187,8 +187,8 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
                     PlayerRowButton.HEIGHT, false, this::showDenied));
         }
         logScroll = new PlayerPageScroll(logScrollBox, logBox);
-        logBack = addRenderableWidget(new AE2Button(leftPos + backBox.getX(), topPos + backBox.getY(),
-                backBox.getWidth(), backBox.getHeight(), Component.translatable("gui.back"), button -> openLog(false)));
+        logBack = addRenderableWidget(Button.builder(Component.translatable("gui.back"), button -> openLog(false))
+                .bounds(leftPos + backBox.getX(), topPos + backBox.getY(), backBox.getWidth(), backBox.getHeight()).build());
 
         // The popup's widgets are not children of the screen: it draws them over the dimmed
         // screen and receives all input itself while it is open.
@@ -410,7 +410,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
         displayedDenials = menu.denials();
         lastDenial.visible = !logOpen;
         lastDenial.active = !displayedDenials.isEmpty();
-        lastDenial.show(displayedDenials.isEmpty() ? null : displayedDenials.getFirst());
+        lastDenial.show(displayedDenials.isEmpty() ? null : displayedDenials.get(0));
         int lastOffset = Math.max(0, displayedDenials.size() - PAGE_SIZE);
         logOffset = Math.min(logOffset, lastOffset);
         logScroll.show(logOffset, lastOffset, false);
@@ -425,7 +425,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
 
     private void updateAges() {
         if (displayedDenials.isEmpty()) return;
-        lastDenial.setAge(menu.age(displayedDenials.getFirst()));
+        lastDenial.setAge(menu.age(displayedDenials.get(0)));
         for (int row = 0; row < PAGE_SIZE && logOffset + row < displayedDenials.size(); row++) {
             logRows[row].setAge(menu.age(displayedDenials.get(logOffset + row)));
         }
@@ -450,7 +450,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
             return;
         }
         lastEditWasTransfer = action == EditPolicy.Action.TRANSFER;
-        PacketDistributor.sendToServer(new EditPolicy(menu.containerId, requestId, snapshot.revision(), target,
+        SecurityPayloads.sendToServer(new EditPolicy(menu.containerId, requestId, snapshot.revision(), target,
                 action, mask, confirmation));
         refreshControls();
     }
@@ -467,6 +467,8 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
     @Override
     protected void containerTick() {
         super.containerTick();
+        search.tick();
+        transferName.tick();
         if (displayed != menu.snapshot()) {
             var old = displayed;
             displayed = menu.snapshot();
@@ -491,7 +493,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
         activeScroll().tick();
         followScrollbar();
         var request = menu.snapshot() == null ? null : players.poll(menu.containerId);
-        if (request != null) PacketDistributor.sendToServer(request);
+        if (request != null) SecurityPayloads.sendToServer(request);
         var update = players.accept(menu.searchResult());
         if (update != PlayerListState.Update.IGNORED) {
             if (update == PlayerListState.Update.SELECTION_STALE) {
@@ -578,13 +580,13 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (popupOpen()) return true;
-        if (activeScroll().mouseScrolled(local(mouseX, mouseY), scrollY)) {
+        if (activeScroll().mouseScrolled(local(mouseX, mouseY), delta)) {
             followScrollbar();
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, delta);
     }
 
     @Override
@@ -645,6 +647,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
         // Under the popup nothing is hovered, so nothing highlights or shows a tooltip.
         int screenMouseX = open ? -1 : mouseX;
         int screenMouseY = open ? -1 : mouseY;
+        renderBackground(graphics);
         super.render(graphics, screenMouseX, screenMouseY, partialTick);
         renderTooltip(graphics, screenMouseX, screenMouseY);
         if (open) {

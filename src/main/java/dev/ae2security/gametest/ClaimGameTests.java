@@ -23,8 +23,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** Only whoever built most of a network may secure it, or bridge their protected grid into it. */
 @GameTestHolder(MESecurity.ID)
@@ -40,7 +40,7 @@ public final class ClaimGameTests {
      * would receive AE2 effect packets from concurrently running tests and fail them.
      */
     private static ServerPlayer player(GameTestHelper helper, BlockPos pos) {
-        var player = helper.makeMockServerPlayerInLevel();
+        var player = Checks.mockServerPlayer(helper);
         helper.getLevel().getServer().getPlayerList().remove(player);
         player.setPos(Vec3.atCenterOf(pos.offset(0, 0, 3)));
         return player;
@@ -76,7 +76,7 @@ public final class ClaimGameTests {
         return PartHelper.getPart(level, pos, Direction.UP) != null;
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void strangerCannotSecureSomeoneElsesNetwork(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -86,7 +86,7 @@ public final class ClaimGameTests {
         cable(level, center.east(), builder);
         helper.runAfterDelay(20, () -> {
             var stack = terminalStack();
-            helper.assertValueEqual(InteractionResult.FAIL, use(level, stranger, stack, center, Direction.UP),
+            Checks.assertValueEqual(InteractionResult.FAIL, use(level, stranger, stack, center, Direction.UP),
                     "a stranger cannot secure a network they did not build");
             helper.assertTrue(stack.getCount() == 1 && !hasTerminal(level, center),
                     "a denied claim keeps the item and installs nothing");
@@ -96,7 +96,7 @@ public final class ClaimGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void ownerlessNetworkCanBeSecuredByAnyone(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -110,7 +110,7 @@ public final class ClaimGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void addingCablesDoesNotLetAStrangerTakeOverABase(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -124,7 +124,7 @@ public final class ClaimGameTests {
                         "precondition: anyone may add a cable to an unprotected network");
             }
             helper.runAfterDelay(5, () -> {
-                helper.assertValueEqual(InteractionResult.FAIL, use(level, stranger, terminalStack(), center, Direction.UP),
+                Checks.assertValueEqual(InteractionResult.FAIL, use(level, stranger, terminalStack(), center, Direction.UP),
                         "owning more cables than the builder does not make the base theirs");
                 helper.assertFalse(hasTerminal(level, center), "a denied claim installs nothing");
                 helper.assertTrue(use(level, builder, terminalStack(), center, Direction.UP).consumesAction()
@@ -134,7 +134,7 @@ public final class ClaimGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void whoeverBuiltMoreDevicesSecuresASharedNetwork(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -144,13 +144,13 @@ public final class ClaimGameTests {
         drive(level, center.east(), first);
         drive(level, center.west(), second);
         helper.runAfterDelay(20, () -> {
-            helper.assertValueEqual(InteractionResult.FAIL, use(level, first, terminalStack(), center, Direction.UP),
+            Checks.assertValueEqual(InteractionResult.FAIL, use(level, first, terminalStack(), center, Direction.UP),
                     "one device each: neither built more than the other");
-            helper.assertValueEqual(InteractionResult.FAIL, use(level, second, terminalStack(), center, Direction.UP),
+            Checks.assertValueEqual(InteractionResult.FAIL, use(level, second, terminalStack(), center, Direction.UP),
                     "one device each: neither built more than the other");
             drive(level, center.north(), second);
             helper.runAfterDelay(5, () -> {
-                helper.assertValueEqual(InteractionResult.FAIL, use(level, first, terminalStack(), center, Direction.UP),
+                Checks.assertValueEqual(InteractionResult.FAIL, use(level, first, terminalStack(), center, Direction.UP),
                         "the player with fewer devices cannot secure it");
                 helper.assertTrue(use(level, second, terminalStack(), center, Direction.UP).consumesAction()
                                 && hasTerminal(level, center), "the player with more devices can");
@@ -159,7 +159,7 @@ public final class ClaimGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void anOperatorBypassingChecksCanSecureAnyNetwork(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -171,7 +171,7 @@ public final class ClaimGameTests {
             var players = level.getServer().getPlayerList();
             players.getOps().add(new ServerOpListEntry(operator.getGameProfile(), 2, false));
             try {
-                helper.assertValueEqual(InteractionResult.FAIL, use(level, operator, terminalStack(), center, Direction.UP),
+                Checks.assertValueEqual(InteractionResult.FAIL, use(level, operator, terminalStack(), center, Direction.UP),
                         "an operator who is not bypassing follows the same rule");
                 bypass(level, operator);
                 helper.assertTrue(SecurityAccess.bypassing(operator), "precondition: the bypass is on");
@@ -190,7 +190,7 @@ public final class ClaimGameTests {
                 operator.createCommandSourceStack().withSuppressedOutput(), "mesecurity bypass");
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void cableCannotBridgeOwnTerminalIntoForeignNetwork(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -204,7 +204,7 @@ public final class ClaimGameTests {
         cable(level, center.east(2).below(), mine);
         helper.runAfterDelay(20, () -> {
             var bridge = cableStack();
-            helper.assertValueEqual(InteractionResult.FAIL, use(level, mine, bridge, center, Direction.EAST),
+            Checks.assertValueEqual(InteractionResult.FAIL, use(level, mine, bridge, center, Direction.EAST),
                     "bridging a protected grid into someone else's network is a claim");
             helper.assertTrue(bridge.getCount() == 1 && level.isEmptyBlock(center.east()),
                     "a denied bridge keeps the cable item and places nothing");
@@ -214,7 +214,7 @@ public final class ClaimGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
     public static void aBuilderCanConnectWhatTheOwnerBuilt(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -225,7 +225,7 @@ public final class ClaimGameTests {
                 MESecurity.TERMINAL_ITEM.get());
         cable(level, center.east(2), owner);
         helper.runAfterDelay(20, () -> {
-            helper.assertValueEqual(InteractionResult.FAIL, use(level, builder, cableStack(), center, Direction.EAST),
+            Checks.assertValueEqual(InteractionResult.FAIL, use(level, builder, cableStack(), center, Direction.EAST),
                     "a stranger cannot connect anything to a protected network");
             var data = SecuritySavedData.get(level.getServer());
             var id = terminal.terminalId();

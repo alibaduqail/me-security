@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 final class FullWidthSearchField extends AETextField {
     private static final int TEXTURE_SIZE = 128;
     private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("ae2", "textures/guis/text_field.png");
+            new ResourceLocation("ae2", "textures/guis/text_field.png");
 
     FullWidthSearchField(ScreenStyle style, Font font, int x, int y, int width, int height) {
         super(style, font, x, y, width, height);

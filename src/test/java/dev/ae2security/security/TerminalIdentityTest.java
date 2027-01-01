@@ -4,7 +4,6 @@ import java.util.UUID;
 import dev.ae2security.security.TerminalIdentity.Placement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import org.junit.jupiter.api.Test;
@@ -80,12 +79,12 @@ class TerminalIdentityTest {
         data.setLocation(located, ORIGINAL);
         data.setLocation(UUID.randomUUID(), ELSEWHERE);
 
-        var serialized = data.save(new CompoundTag(), RegistryAccess.EMPTY);
+        var serialized = data.save(new CompoundTag());
         assertEquals(SecuritySavedData.FORMAT, serialized.getInt("format"), "locations must not change the saved-data format");
-        var restored = SecuritySavedData.load(serialized, RegistryAccess.EMPTY);
+        var restored = SecuritySavedData.load(serialized);
         assertEquals(ORIGINAL, restored.location(located));
         assertNull(restored.location(legacy), "a policy without a location stays unknown");
-        assertEquals(serialized, restored.save(new CompoundTag(), RegistryAccess.EMPTY));
+        assertEquals(serialized, restored.save(new CompoundTag()));
 
         restored.retire(located);
         assertNull(restored.location(located), "retirement forgets the location");
@@ -97,10 +96,10 @@ class TerminalIdentityTest {
         var data = new SecuritySavedData();
         var terminal = UUID.randomUUID();
         data.create(terminal, UUID.randomUUID());
-        var serialized = data.save(new CompoundTag(), RegistryAccess.EMPTY);
+        var serialized = data.save(new CompoundTag());
         var row = serialized.getList("policies", 10).getCompound(0);
         row.put("location", IntTag.valueOf(7));
-        var restored = assertDoesNotThrow(() -> SecuritySavedData.load(serialized, RegistryAccess.EMPTY));
+        var restored = assertDoesNotThrow(() -> SecuritySavedData.load(serialized));
         assertNotNull(restored.policy(terminal));
         assertNull(restored.location(terminal));
     }

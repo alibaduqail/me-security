@@ -5,10 +5,10 @@ import java.util.List;
 import appeng.client.gui.AEBaseScreen;
 import appeng.client.gui.Icon;
 import appeng.client.gui.style.ScreenStyle;
-import appeng.client.gui.widgets.AE2Button;
 import appeng.client.gui.widgets.IconButton;
 import dev.ae2security.menu.SecurityEmitterMenu;
 import dev.ae2security.security.EmitterTrigger;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
@@ -18,7 +18,7 @@ import net.minecraft.world.entity.player.Inventory;
  */
 public final class SecurityEmitterScreen extends AEBaseScreen<SecurityEmitterMenu> {
     private static final String KEY = "gui.ae2security.security_emitter.";
-    private final AE2Button triggerButton;
+    private final Button triggerButton;
     private final OutputButton outputButton;
     private EmitterTrigger shownTrigger;
 

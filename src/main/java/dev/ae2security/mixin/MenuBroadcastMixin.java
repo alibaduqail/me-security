@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = {MEStorageMenu.class, CraftConfirmMenu.class, CraftingCPUMenu.class,
         CraftingStatusMenu.class, PatternAccessTermMenu.class, PatternEncodingTermMenu.class}, remap = false)
 public abstract class MenuBroadcastMixin {
-    @Inject(method = "broadcastChanges", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "broadcastChanges", at = @At("HEAD"), cancellable = true, remap = true)
     private void ae2security$beforeSync(CallbackInfo ci) {
         if (!SecurityAccess.menu((AEBaseMenu) (Object) this)) ci.cancel();
     }
