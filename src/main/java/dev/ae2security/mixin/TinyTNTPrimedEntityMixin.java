@@ -16,7 +16,8 @@ import org.spongepowered.asm.mixin.injection.At;
 /** Tiny TNT breaks blocks in its own loop, after posting an explosion event that lists no blocks. */
 @Mixin(value = TinyTNTPrimedEntity.class, remap = false)
 public abstract class TinyTNTPrimedEntityMixin {
-    @WrapOperation(method = "explode", at = @At(value = "INVOKE",
+    // The method overrides one of Minecraft's; the call goes to one that Forge added and that keeps its name.
+    @WrapOperation(method = "explode", remap = true, at = @At(value = "INVOKE", remap = false,
             target = "Lnet/minecraft/world/level/block/Block;getExplosionResistance(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;)F"))
     private float ae2security$protect(Block block, BlockState state, BlockGetter level, BlockPos pos,
             Explosion explosion, Operation<Float> original) {

@@ -311,17 +311,17 @@ public final class AccessGameTests {
             // Menu tags only hold registered types, so the ae2wtlib classification is live only with it installed.
             if (net.minecraftforge.fml.ModList.get().isLoaded("ae2wtlib")) {
                 for (var name : new String[] {"trash", "magnet", "wireless_crafting_terminal"}) {
-                    var type = new ResourceLocation("ae2wtlib", name);
+                    var type = new ResourceLocation("ae2", name);
                     helper.assertTrue(SecurityAccess.opening(viewer, storageTerminal, type), name + " needs only View");
                     helper.assertFalse(SecurityAccess.opening(outsider, storageTerminal, type), name + " still needs trust");
                 }
                 for (var name : new String[] {"wireless_pattern_access_terminal", "wireless_pattern_encoding_terminal"}) {
                     helper.assertFalse(SecurityAccess.opening(builder, storageTerminal,
-                            new ResourceLocation("ae2wtlib", name)), name + " stays owner-only");
+                            new ResourceLocation("ae2", name)), name + " stays owner-only");
                 }
             }
             helper.assertFalse(SecurityAccess.opening(viewer, storageTerminal,
-                    new ResourceLocation("ae2wtlib", "wireless_pattern_access_terminal")),
+                    new ResourceLocation("ae2", "wireless_pattern_access_terminal")),
                     "wireless pattern management stays owner-only");
 
             var grid = terminal.getGridNode().getGrid();
