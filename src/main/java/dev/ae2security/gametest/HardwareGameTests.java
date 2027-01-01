@@ -723,10 +723,12 @@ public final class HardwareGameTests {
         helper.runAfterDelay(20, () -> {
             for (var pos : List.of(center, publicPos)) {
                 var tnt = new appeng.entity.TinyTNTPrimedEntity(level, pos.getX() + .5, pos.getY() + 1.1, pos.getZ() + .5, owner);
-                tnt.setFuse(2);
+                // At once and without its usual hop. Tests lie anywhere in the world, and beyond 8 million blocks on both
+                // axes AE2's blast formula is off by half a block each way: too much for a blast from higher up.
+                tnt.setFuse(0);
+                tnt.setDeltaMovement(Vec3.ZERO);
                 level.addFreshEntity(tnt);
-                // The test may lie across a chunk border, where the game does not tick entities for it.
-                for (int i = 0; i < 5 && !tnt.isRemoved(); i++) tnt.tick();
+                tnt.tick();
                 helper.assertTrue(tnt.isRemoved(), "the fixture must explode");
             }
             helper.runAfterDelay(20, () -> {
