@@ -24,7 +24,6 @@ import dev.ae2security.security.SecuritySavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,15 +34,11 @@ import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * The intrusion alarm on a real, placed Security Terminal and Security Emitter: who triggers it, what the
  * emitter outputs and who an Intrusion Alert Card tells.
  */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class AlarmGameTests {
     /** Every fixture stays within 0..4 on each axis so neighboring tests can never join its networks. */
     private static final BlockPos CENTER = new BlockPos(2, 1, 2);
@@ -52,7 +47,7 @@ public final class AlarmGameTests {
 
     private AlarmGameTests() {}
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 200)
+    @GameTest(timeoutTicks = 200)
     public static void anEmitterWatchingStrangersPulsesOnlyForThemAndEndsByItself(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(CENTER);
@@ -111,7 +106,7 @@ public final class AlarmGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void anEmitterWatchingEveryoneReactsToTrustedPlayersAndCanBeInverted(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(CENTER);
@@ -146,7 +141,7 @@ public final class AlarmGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void tamperingWithTheTerminalItselfTriggersAnEmitterOnlyForStrangers(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(CENTER);
@@ -183,7 +178,7 @@ public final class AlarmGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void onlyPlayersWithStandingCarryingALinkedCardAreAlerted(GameTestHelper helper) {
         var level = helper.getLevel();
         var server = level.getServer();

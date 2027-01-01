@@ -1,8 +1,9 @@
 package dev.ae2security.client;
 
-import appeng.client.gui.Icon;
+import appeng.client.gui.style.Blitter;
+import appeng.util.Icon;
 import appeng.client.gui.widgets.IconButton;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * The left-toolbar tab that opens the ownership transfer popup. AE2's {@link IconButton} only
@@ -20,14 +21,14 @@ final class TransferTabButton extends IconButton {
     }
 
     @Override
-    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (!visible) return;
         boolean hovered = active && isHovered();
         int yOffset = hovered ? 1 : 0;
         var background = hovered ? Icon.TOOLBAR_BUTTON_BACKGROUND_HOVER
                 : isFocused() ? Icon.TOOLBAR_BUTTON_BACKGROUND_FOCUS : Icon.TOOLBAR_BUTTON_BACKGROUND;
-        background.getBlitter().dest(getX() - 1, getY() + yOffset, 18, 20).zOffset(2).blit(graphics);
-        getIcon().getBlitter().opacity(active ? 1f : 0.35f)
-                .dest(getX(), getY() + 1 + yOffset).zOffset(3).blit(graphics);
+        Blitter.icon(background).dest(getX() - 1, getY() + yOffset, 18, 20).blit(graphics);
+        Blitter.icon(getIcon()).opacity(active ? 1f : 0.35f)
+                .dest(getX(), getY() + 1 + yOffset).blit(graphics);
     }
 }

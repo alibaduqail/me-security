@@ -1,9 +1,9 @@
 package dev.ae2security.client;
 
 import dev.ae2security.MESecurity;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -35,7 +35,7 @@ public final class SecurityNotices {
         notice = event.getMessage();
         expires = Util.getMillis() + 3000;
         event.setCanceled(true);
-        client.getNarrator().say(notice);
+        client.getNarrator().saySystemQueued(notice);
     }
 
     @SubscribeEvent
@@ -53,7 +53,7 @@ public final class SecurityNotices {
         if (Minecraft.getInstance().screen == null) draw(event.getGuiGraphics(), false);
     }
 
-    private static void draw(GuiGraphics graphics, boolean menu) {
+    private static void draw(GuiGraphicsExtractor graphics, boolean menu) {
         if (notice == null) return;
         if (Util.getMillis() >= expires) {
             notice = null;
@@ -65,13 +65,11 @@ public final class SecurityNotices {
         int halfWidth = lines.stream().mapToInt(font::width).max().orElse(0) / 2 + 5;
         int height = lines.size() * font.lineHeight;
         int y = menu ? 6 : graphics.guiHeight() - 62 - height;
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 500);
+        graphics.nextStratum();
         graphics.fill(center - halfWidth, y - 3, center + halfWidth, y + height + 2, 0xE0101018);
         for (var line : lines) {
-            graphics.drawString(font, line, center - font.width(line) / 2, y, 0xFFFFFFFF);
+            graphics.text(font, line, center - font.width(line) / 2, y, 0xFFFFFFFF);
             y += font.lineHeight;
         }
-        graphics.pose().popPose();
     }
 }

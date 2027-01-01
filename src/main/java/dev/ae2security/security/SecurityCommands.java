@@ -33,7 +33,6 @@ import org.slf4j.Logger;
  */
 public final class SecurityCommands {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final int PERMISSION_LEVEL = SecurityAccess.BYPASS_PERMISSION_LEVEL;
     private static final int MAX_SUGGESTIONS = 100;
 
     private SecurityCommands() {}
@@ -51,7 +50,7 @@ public final class SecurityCommands {
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         var terminal = Commands.argument("terminal", UuidArgument.uuid());
         dispatcher.register(Commands.literal("mesecurity")
-                .requires(source -> source.hasPermission(PERMISSION_LEVEL))
+                .requires(source -> source.permissions().hasPermission(SecurityAccess.BYPASS_PERMISSION))
                 .then(Commands.literal("info")
                         .executes(context -> info(context.getSource()))
                         .then(terminal.executes(context -> info(context.getSource(),
@@ -136,9 +135,8 @@ public final class SecurityCommands {
 
     private static MutableComponent copyable(UUID id) {
         return Component.literal(id.toString()).withStyle(style -> style
-                .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, id.toString()))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                        Component.translatable("commands.ae2security.click_to_copy"))));
+                .withClickEvent(new ClickEvent.CopyToClipboard(id.toString()))
+                .withHoverEvent(new HoverEvent.ShowText(Component.translatable("commands.ae2security.click_to_copy"))));
     }
 
     // ---- setowner ----
@@ -176,7 +174,7 @@ public final class SecurityCommands {
         var found = new ArrayList<Candidate>();
         var online = server.getPlayerList().getPlayerByName(name);
         if (online != null) {
-            found.add(new Candidate(online.getUUID(), online.getGameProfile().getName()));
+            found.add(new Candidate(online.getUUID(), online.getGameProfile().name()));
             return found;
         }
         for (var entry : data.players().entrySet()) {
@@ -188,7 +186,7 @@ public final class SecurityCommands {
     private static Iterable<String> playerNames(MinecraftServer server, String prefix) {
         var names = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
         var filter = prefix.toLowerCase(Locale.ROOT);
-        for (var player : server.getPlayerList().getPlayers()) names.add(player.getGameProfile().getName());
+        for (var player : server.getPlayerList().getPlayers()) names.add(player.getGameProfile().name());
         for (var name : SecuritySavedData.get(server).players().values()) {
             if (names.size() >= MAX_SUGGESTIONS) break;
             if (name.toLowerCase(Locale.ROOT).startsWith(filter)) names.add(name);
@@ -216,7 +214,7 @@ public final class SecurityCommands {
         if (player == null) return 0;
         boolean on = SecurityAccess.toggleBypass(player.getUUID());
         LOGGER.info("ME Security admin bypass {} for {} ({})", on ? "enabled" : "disabled",
-                player.getGameProfile().getName(), player.getUUID());
+                player.getGameProfile().name(), player.getUUID());
         reply(source, Component.translatable(on ? "commands.ae2security.bypass.on" : "commands.ae2security.bypass.off"));
         return 1;
     }

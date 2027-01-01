@@ -18,7 +18,6 @@ import dev.ae2security.security.SecurityAccess;
 import dev.ae2security.security.SecuritySavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,12 +25,8 @@ import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Permission reductions close an open screen only when the lost permission matters to that screen. */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class CloseOnLossGameTests {
     private static final BlockPos CENTER = new BlockPos(2, 1, 2);
     private static final int STORAGE = Permission.VIEW.bit() | Permission.INSERT.bit() | Permission.EXTRACT.bit()
@@ -65,7 +60,7 @@ public final class CloseOnLossGameTests {
         }
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void storageMenuClosesOnlyForStorageBits(GameTestHelper helper) {
         var level = helper.getLevel();
         var hub = helper.absolutePos(CENTER);
@@ -100,7 +95,7 @@ public final class CloseOnLossGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void hardwareMenuClosesOnBuildLossOnly(GameTestHelper helper) {
         var level = helper.getLevel();
         var hub = helper.absolutePos(CENTER);

@@ -14,21 +14,16 @@ import dev.ae2security.security.Permission;
 import dev.ae2security.security.SecuritySavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Pins what the grid service reports in the same tick the set of terminals on a grid changes, which is
  * where a cached or incrementally maintained identity set would go stale first.
  */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class GridServiceGameTests {
     private static final BlockPos ORIGIN = BlockPos.ZERO;
     private static final String PART_IDENTITY_TAG = "ae2security:terminal";
@@ -36,7 +31,7 @@ public final class GridServiceGameTests {
     private GridServiceGameTests() {}
 
     /** A grid that has ticked without any identity must be protected by a terminal the moment it joins. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void terminalJoiningIdleGridProtectsInTheSameTick(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "GridServiceJoinOwner"));
@@ -88,7 +83,7 @@ public final class GridServiceGameTests {
      * its identity only after AE2 has finished with the node. The grid must report the identity the part
      * carries now, not the one it carried when its node was added.
      */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void identityReloadedOnLivePartIsReportedInTheSameTick(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "GridServiceReloadOwner"));
@@ -98,12 +93,11 @@ public final class GridServiceGameTests {
         helper.assertTrue(terminal != null, "security terminal part must be placeable on cable");
         var originalId = terminal.terminalId();
         helper.runAfterDelay(5, () -> {
-            var tag = new CompoundTag();
-            terminal.writeToNBT(tag, level.registryAccess());
-            helper.assertTrue(tag.hasUUID(PART_IDENTITY_TAG), "the part saves its identity");
+            var tag = TestNbt.save(level, terminal::writeToNBT);
+            helper.assertTrue(tag.read(PART_IDENTITY_TAG, UUIDUtil.CODEC).isPresent(), "the part saves its identity");
             var reloadedId = UUID.randomUUID();
-            tag.putUUID(PART_IDENTITY_TAG, reloadedId);
-            terminal.readFromNBT(tag, level.registryAccess());
+            tag.store(PART_IDENTITY_TAG, UUIDUtil.CODEC, reloadedId);
+            terminal.readFromNBT(TestNbt.input(level, tag));
             helper.assertValueEqual(reloadedId, terminal.terminalId(), "the part adopts the identity in its NBT");
 
             var service = security(terminal);
@@ -120,7 +114,7 @@ public final class GridServiceGameTests {
     }
 
     /** An identity must stay inherited in the tick its part leaves the grid without being retired. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void terminalLeavingWithoutRetirementStaysInheritedInTheSameTick(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "GridServiceLeaveOwner"));

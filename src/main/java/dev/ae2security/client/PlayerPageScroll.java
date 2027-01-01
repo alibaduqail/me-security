@@ -2,7 +2,7 @@ package dev.ae2security.client;
 
 import appeng.client.Point;
 import appeng.client.gui.widgets.Scrollbar;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.Rect2i;
 
 /**
@@ -64,7 +64,7 @@ final class PlayerPageScroll {
     }
 
     /** Draws the handle; call with the pose translated to the frame's top-left corner. */
-    void draw(GuiGraphics graphics, Rect2i frame, Point mouse) {
+    void draw(GuiGraphicsExtractor graphics, Rect2i frame, Point mouse) {
         scrollbar.drawForegroundLayer(graphics, frame, mouse);
     }
 }

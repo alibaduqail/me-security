@@ -31,7 +31,8 @@ class SecurityScreenTextTest {
         assertEquals("screen.ae2security.access.view", summary(player(true, Permission.VIEW.bit()), 100));
         assertEquals("screen.ae2security.access.full", summary(player(true, Permission.ALL), 100));
         assertEquals("screen.ae2security.access.count", summary(player(true, two), 10));
-        var named = SecurityScreenText.accessSummary(player(true, two), 1_000, String::length).getString();
+        var named = SecurityScreenText.accessSummary(player(true, two), 1_000, String::length).getString()
+                .toLowerCase(java.util.Locale.ROOT); // a key or its English text, depending on what ran before
         assertTrue(named.indexOf("insert") >= 0 && named.indexOf("insert") < named.indexOf("craft"), named);
         assertFalse(named.contains("view"), "View comes with trust and is not worth the space");
     }

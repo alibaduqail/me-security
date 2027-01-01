@@ -4,7 +4,7 @@ import dev.ae2security.MESecurity;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.inventory.MenuType;
 
@@ -32,7 +32,7 @@ public enum MenuAccess {
     public static final TagKey<MenuType<?>> STORAGE_MENUS = tag("storage_menus");
 
     private static TagKey<MenuType<?>> tag(String path) {
-        return TagKey.create(Registries.MENU, ResourceLocation.fromNamespaceAndPath(MESecurity.ID, path));
+        return TagKey.create(Registries.MENU, Identifier.fromNamespaceAndPath(MESecurity.ID, path));
     }
 
     /** Precedence: owner, then hardware, then storage, then AE2's crafting screens, then the Build fallback. */
@@ -50,14 +50,14 @@ public enum MenuAccess {
      * An id without a registered menu type carries no tags and falls back to Build. If a broken datapack left
      * the owner tag unloaded, unclassified menus fail closed to owner-only instead of opening to builders.
      */
-    public static MenuAccess of(ResourceLocation type) {
+    public static MenuAccess of(Identifier type) {
         var holder = BuiltInRegistries.MENU.getOptional(type).map(BuiltInRegistries.MENU::wrapAsHolder).orElse(null);
         boolean ae2 = type.getNamespace().equals("ae2");
         String path = type.getPath();
         var access = classify(is(holder, OWNER_MENUS), is(holder, HARDWARE_MENUS), is(holder, STORAGE_MENUS),
                 ae2 && (path.equals("craftamount") || path.equals("craftconfirm")),
                 ae2 && (path.equals("craftingcpu") || path.equals("craftingstatus")));
-        return access == FALLBACK && BuiltInRegistries.MENU.getTag(OWNER_MENUS).isEmpty() ? OWNER : access;
+        return access == FALLBACK && BuiltInRegistries.MENU.get(OWNER_MENUS).isEmpty() ? OWNER : access;
     }
 
     private static boolean is(Holder<MenuType<?>> holder, TagKey<MenuType<?>> tag) {

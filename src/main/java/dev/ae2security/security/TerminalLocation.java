@@ -4,7 +4,6 @@ import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 
 /** Where a Security Terminal part sits: dimension id, cable-bus position and the side it is attached to. */
 public record TerminalLocation(String dimension, BlockPos pos, Direction side) {
@@ -26,14 +25,13 @@ public record TerminalLocation(String dimension, BlockPos pos, Direction side) {
 
     /** Null for an incomplete or unreadable tag: an unknown location, never an error. */
     public static TerminalLocation read(CompoundTag tag) {
-        if (!tag.contains("dimension", Tag.TAG_STRING) || !tag.contains("side", Tag.TAG_STRING)
-                || !tag.contains("x", Tag.TAG_INT) || !tag.contains("y", Tag.TAG_INT) || !tag.contains("z", Tag.TAG_INT)) {
-            return null;
-        }
-        var dimension = tag.getString("dimension");
-        var side = Direction.byName(tag.getString("side"));
-        if (dimension.isEmpty() || side == null) return null;
-        return new TerminalLocation(dimension, new BlockPos(tag.getInt("x"), tag.getInt("y"), tag.getInt("z")), side);
+        var dimension = tag.getStringOr("dimension", "");
+        var side = Direction.byName(tag.getStringOr("side", ""));
+        var x = tag.getInt("x");
+        var y = tag.getInt("y");
+        var z = tag.getInt("z");
+        if (dimension.isEmpty() || side == null || x.isEmpty() || y.isEmpty() || z.isEmpty()) return null;
+        return new TerminalLocation(dimension, new BlockPos(x.get(), y.get(), z.get()), side);
     }
 
     @Override

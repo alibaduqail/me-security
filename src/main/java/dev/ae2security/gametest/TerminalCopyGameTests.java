@@ -17,7 +17,6 @@ import dev.ae2security.security.SecuritySavedData;
 import dev.ae2security.security.TerminalLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -30,22 +29,18 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Copying a terminal's block-entity data (WorldEdit, pick-block, structure templates, /clone) must give
  * the copy its own identity, while moving it (Spatial IO, contraptions) must keep the identity.
  */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class TerminalCopyGameTests {
     private static final BlockPos ORIGINAL = BlockPos.ZERO;
     private static final BlockPos ELSEWHERE = new BlockPos(4, 0, 0);
 
     private TerminalCopyGameTests() {}
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void copiedTerminalReceivesItsOwnIdentity(GameTestHelper helper) {
         var level = helper.getLevel();
         var original = helper.absolutePos(ORIGINAL);
@@ -109,7 +104,7 @@ public final class TerminalCopyGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void movedTerminalKeepsItsIdentity(GameTestHelper helper) {
         var level = helper.getLevel();
         var original = helper.absolutePos(ORIGINAL);
@@ -160,7 +155,7 @@ public final class TerminalCopyGameTests {
     }
 
     /** Pasting over an existing terminal reloads that live part in place with the copied identity. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void identityPastedOverLiveTerminalIsReplacedByItsOwn(GameTestHelper helper) {
         var level = helper.getLevel();
         var original = helper.absolutePos(ORIGINAL);
@@ -175,7 +170,7 @@ public final class TerminalCopyGameTests {
             var previousId = overwritten.terminalId();
             var policy = data.policy(id);
             var saved = level.getBlockEntity(original).saveWithFullMetadata(level.registryAccess());
-            level.getBlockEntity(target).loadWithComponents(saved, level.registryAccess());
+            level.getBlockEntity(target).loadWithComponents(TestNbt.input(level, saved));
             helper.runAfterDelay(5, () -> {
                 var reloaded = (SecurityTerminalPart) PartHelper.getPart(level, target, Direction.NORTH);
                 var reloadedId = reloaded.terminalId();
@@ -214,7 +209,7 @@ public final class TerminalCopyGameTests {
     }
 
     private static TerminalLocation location(ServerLevel level, BlockPos position) {
-        return new TerminalLocation(level.dimension().location().toString(), position, Direction.NORTH);
+        return new TerminalLocation(level.dimension().identifier().toString(), position, Direction.NORTH);
     }
 
     private static ISecurityGrid security(IPart part) {

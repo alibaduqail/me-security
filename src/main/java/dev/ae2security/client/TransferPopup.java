@@ -10,10 +10,11 @@ import appeng.client.gui.widgets.AE2Button;
 import appeng.client.gui.widgets.AETextField;
 import dev.ae2security.network.PolicyEditResult;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * The ownership transfer confirmation, drawn over the dimmed Security screen in AE2's generated
@@ -72,24 +73,22 @@ final class TransferPopup {
     }
 
     /** Escape cancels, Enter confirms once the name matches; every other key goes to the name field. */
-    KeyAction keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) return KeyAction.CANCEL;
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-            return confirm.active ? KeyAction.CONFIRM : KeyAction.PASS;
-        }
-        field.keyPressed(keyCode, scanCode, modifiers);
+    KeyAction keyPressed(KeyEvent event) {
+        if (event.isEscape()) return KeyAction.CANCEL;
+        if (event.isConfirmation()) return confirm.active ? KeyAction.CONFIRM : KeyAction.PASS;
+        field.keyPressed(event);
         return KeyAction.PASS;
     }
 
-    void mouseClicked(double mouseX, double mouseY, int button) {
+    void mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         for (var widget : widgets()) {
-            if (widget.mouseClicked(mouseX, mouseY, button)) return;
+            if (widget.mouseClicked(event, doubleClick)) return;
         }
     }
 
-    boolean mouseReleased(double mouseX, double mouseY, int button) {
+    boolean mouseReleased(MouseButtonEvent event) {
         for (var widget : widgets()) {
-            widget.mouseReleased(mouseX, mouseY, button);
+            widget.mouseReleased(event);
         }
         return true;
     }
@@ -100,11 +99,9 @@ final class TransferPopup {
      * @param name the player who would receive ownership
      * @param status the transfer's edit result to show in place of the prompt, or null
      */
-    void render(GuiGraphics graphics, int screenWidth, int screenHeight, String name, boolean pending,
+    void render(GuiGraphicsExtractor graphics, int screenWidth, int screenHeight, String name, boolean pending,
             PolicyEditResult.Result status, int mouseX, int mouseY, float partialTick) {
-        var pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(0, 0, 400);
+        graphics.nextStratum();
         graphics.fill(0, 0, screenWidth, screenHeight, DIM);
         BackgroundGenerator.draw(WIDTH, HEIGHT, graphics, x, y);
 
@@ -129,24 +126,23 @@ final class TransferPopup {
             drawLine(graphics, Component.literal(prompt), left, y + PROMPT_Y, inner, text);
         }
         for (var widget : widgets()) {
-            widget.render(graphics, mouseX, mouseY, partialTick);
+            widget.extractRenderState(graphics, mouseX, mouseY, partialTick);
         }
-        pose.popPose();
     }
 
     /** One line that never clips: text wider than the popup (a long translation) is drawn smaller. */
-    private void drawLine(GuiGraphics graphics, Component line, int left, int top, int width, int color) {
+    private void drawLine(GuiGraphicsExtractor graphics, Component line, int left, int top, int width, int color) {
         int textWidth = font.width(line);
         if (textWidth <= width) {
-            graphics.drawString(font, line, left, top, color, false);
+            graphics.text(font, line, left, top, color, false);
             return;
         }
         float scale = (float) width / textWidth;
         var pose = graphics.pose();
-        pose.pushPose();
-        pose.translate(left, top + font.lineHeight * (1 - scale) / 2, 0);
-        pose.scale(scale, scale, 1);
-        graphics.drawString(font, line, 0, 0, color, false);
-        pose.popPose();
+        pose.pushMatrix();
+        pose.translate(left, top + font.lineHeight * (1 - scale) / 2);
+        pose.scale(scale, scale);
+        graphics.text(font, line, 0, 0, color, false);
+        pose.popMatrix();
     }
 }

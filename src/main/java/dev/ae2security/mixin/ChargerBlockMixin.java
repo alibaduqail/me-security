@@ -7,7 +7,6 @@ import dev.ae2security.security.SecurityPlacement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -27,11 +26,11 @@ public abstract class ChargerBlockMixin {
     @Inject(method = "useItemOn", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/item/ItemStack;split(I)Lnet/minecraft/world/item/ItemStack;"), cancellable = true)
     private void ae2security$insert(ItemStack held, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<ItemInteractionResult> callback) {
+            InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> callback) {
         if (SecurityHardware.allowItemMove(level.getBlockEntity(pos), player, Permission.INSERT)) return;
         SecurityPlacement.resyncPosition(player, pos);
         SecurityPlacement.resyncHand(player, hand);
-        callback.setReturnValue(ItemInteractionResult.CONSUME);
+        callback.setReturnValue(InteractionResult.CONSUME);
     }
 
     @Inject(method = "useWithoutItem", at = @At(value = "INVOKE",

@@ -4,10 +4,11 @@ plugins {
 }
 
 group = 'dev.ae2security'
-version = mod_version
+// Jars are named ae2security-<mod version>-<Minecraft version>.jar; mods.toml carries only the mod version.
+version = "${mod_version}-${minecraft_version}"
 base { archivesName = 'ae2security' }
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()
 }
 
@@ -34,10 +35,6 @@ repositories {
         }
     }
     mavenCentral()
-    maven {
-        url = 'https://modmaven.dev/'
-        content { includeGroup 'org.appliedenergistics' }
-    }
     maven {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
@@ -132,9 +129,10 @@ neoForge {
 }
 
 dependencies {
-    implementation "org.appliedenergistics:appliedenergistics2:${ae2_version}"
-    // AE2 supplies GuideME at runtime; compile against its pinned public guide API.
-    compileOnly "org.appliedenergistics:guideme:${guideme_version}"
+    // AE2 publishes its newest 26.1.x builds to Modrinth first. That artifact carries no dependency metadata,
+    // so GuideME, which AE2 requires, has to be named here to be present at runtime.
+    implementation "maven.modrinth:ae2:${ae2_version}"
+    implementation "org.appliedenergistics:guideme:${guideme_version}"
     if (providers.gradleProperty('withWireless').orElse('false').get().toBoolean()) {
         runtimeOnly "maven.modrinth:applied-energistics-2-wireless-terminals:${wt_version}"
     }
@@ -149,7 +147,7 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs.add('-Xlint:deprecation')
 }
 tasks.named('test') { useJUnitPlatform() }
-def resolvedModVersion = version.toString()
+def resolvedModVersion = mod_version
 tasks.named('processResources') {
     inputs.property 'mod_version', resolvedModVersion
     filesMatching('META-INF/neoforge.mods.toml') {

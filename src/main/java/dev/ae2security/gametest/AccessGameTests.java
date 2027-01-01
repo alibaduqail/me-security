@@ -39,10 +39,9 @@ import dev.ae2security.security.SecurityAccess;
 import dev.ae2security.security.SecuritySavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -51,12 +50,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Player and cross-network access to storage, crafting controls and status screens. */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class AccessGameTests {
     /** Every fixture stays within 0..4 on each axis so neighboring tests can never join its networks. */
     private static final BlockPos CENTER = new BlockPos(2, 1, 2);
@@ -119,7 +114,7 @@ public final class AccessGameTests {
     }
 
     /** A1: an Interface hands its whole network to any facing storage bus. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 200)
+    @GameTest(timeoutTicks = 200)
     public static void subnetStorageBusNeedsBuildOnProtectedInterface(GameTestHelper helper) {
         var level = helper.getLevel();
         var hub = helper.absolutePos(CENTER.west());
@@ -178,7 +173,7 @@ public final class AccessGameTests {
     }
 
     /** A1: an ME Chest's cell never passes through network storage, so only the mount rule protects it. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 200)
+    @GameTest(timeoutTicks = 200)
     public static void subnetStorageBusNeedsBuildOnProtectedChest(GameTestHelper helper) {
         var level = helper.getLevel();
         var chestPos = helper.absolutePos(CENTER);
@@ -213,7 +208,7 @@ public final class AccessGameTests {
     }
 
     /** A2: the CPU screen opens with View, but its scheduling mode is hardware configuration. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void cpuSchedulingModeRequiresBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var hub = helper.absolutePos(CENTER);
@@ -251,7 +246,7 @@ public final class AccessGameTests {
     }
 
     /** A6(a): a product consumed by the player's own later job is no longer collectible. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void ownCraftingIngredientsSpendAllowance(GameTestHelper helper) {
         var level = helper.getLevel();
         var hub = helper.absolutePos(CENTER);
@@ -295,7 +290,7 @@ public final class AccessGameTests {
     }
 
     /** A5 and A7: personal wireless item menus need only View; the Network Tool status screen is owner-only. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void wirelessItemMenusAndNetworkToolStatus(GameTestHelper helper) {
         var level = helper.getLevel();
         var hub = helper.absolutePos(CENTER);
@@ -311,21 +306,21 @@ public final class AccessGameTests {
             // Menu tags only hold registered types, so the ae2wtlib classification is live only with it installed.
             if (net.neoforged.fml.ModList.get().isLoaded("ae2wtlib")) {
                 for (var name : new String[] {"trash", "magnet", "wireless_crafting_terminal"}) {
-                    var type = ResourceLocation.fromNamespaceAndPath("ae2wtlib", name);
+                    var type = Identifier.fromNamespaceAndPath("ae2wtlib", name);
                     helper.assertTrue(SecurityAccess.opening(viewer, storageTerminal, type), name + " needs only View");
                     helper.assertFalse(SecurityAccess.opening(outsider, storageTerminal, type), name + " still needs trust");
                 }
                 for (var name : new String[] {"wireless_pattern_access_terminal", "wireless_pattern_encoding_terminal"}) {
                     helper.assertFalse(SecurityAccess.opening(builder, storageTerminal,
-                            ResourceLocation.fromNamespaceAndPath("ae2wtlib", name)), name + " stays owner-only");
+                            Identifier.fromNamespaceAndPath("ae2wtlib", name)), name + " stays owner-only");
                 }
             }
             helper.assertFalse(SecurityAccess.opening(viewer, storageTerminal,
-                    ResourceLocation.fromNamespaceAndPath("ae2wtlib", "wireless_pattern_access_terminal")),
+                    Identifier.fromNamespaceAndPath("ae2wtlib", "wireless_pattern_access_terminal")),
                     "wireless pattern management stays owner-only");
 
             var grid = terminal.getGridNode().getGrid();
-            var status = ResourceLocation.fromNamespaceAndPath("ae2", "networkstatus");
+            var status = Identifier.fromNamespaceAndPath("ae2", "networkstatus");
             for (var user : new ServerPlayer[] {owner, builder, outsider}) {
                 user.setItemInHand(InteractionHand.MAIN_HAND, AEItems.NETWORK_TOOL.stack());
             }
@@ -337,7 +332,7 @@ public final class AccessGameTests {
             helper.assertFalse(SecurityAccess.opening(outsider, toolHost(outsider, hub), status), "outsiders are refused");
             var toolbox = new NetworkToolMenuHost<>(AEItems.NETWORK_TOOL.asItem(), outsider,
                     MenuLocators.forHand(outsider, InteractionHand.MAIN_HAND), null);
-            helper.assertTrue(SecurityAccess.opening(outsider, toolbox, ResourceLocation.fromNamespaceAndPath("ae2", "networktool")),
+            helper.assertTrue(SecurityAccess.opening(outsider, toolbox, Identifier.fromNamespaceAndPath("ae2", "networktool")),
                     "the tool's own toolbox is not tied to a network");
             for (var user : new ServerPlayer[] {owner, builder, outsider}) {
                 user.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);

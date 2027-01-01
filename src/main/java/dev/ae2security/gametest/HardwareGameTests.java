@@ -22,15 +22,15 @@ import dev.ae2security.security.*;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
@@ -41,13 +41,12 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.IndexModifier;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 /** Exercises native mutation boundaries and conservation, rather than only the policy helpers. */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class HardwareGameTests {
     private static final BlockPos CENTER = new BlockPos(2, 2, 2);
 
@@ -76,7 +75,7 @@ public final class HardwareGameTests {
         return cell;
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void terminalViewCellsRequireBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -94,25 +93,25 @@ public final class HardwareGameTests {
                     92, guest.getInventory(), storageTerminal);
             guest.containerMenu = menu;
             var slot = menu.getSlots(appeng.menu.SlotSemantics.VIEW_CELL).iterator().next();
-            menu.clicked(slot.index, 0, ClickType.PICKUP, guest);
+            menu.clicked(slot.index, 0, ContainerInput.PICKUP, guest);
             helper.assertTrue(menu.getCarried().isEmpty() && storageTerminal.getViewCellStorage().getStackInSlot(0) == cell,
                     "View cannot remove a physical filter cell from shared terminal hardware");
             menu.quickMoveStack(guest, slot.index);
             helper.assertValueEqual(0, guest.getInventory().countItem(cell.getItem()), "View cannot quick-move terminal filter cells");
             data.update(id, data.policy(id).trust(owner.getUUID(), guest.getUUID(), Permission.BUILD.bit()));
-            menu.clicked(slot.index, 0, ClickType.PICKUP, guest);
+            menu.clicked(slot.index, 0, ContainerInput.PICKUP, guest);
             helper.assertTrue(menu.getCarried().is(cell.getItem()), "Build permits removing the terminal filter cell");
-            menu.clicked(slot.index, 0, ClickType.PICKUP, guest);
+            menu.clicked(slot.index, 0, ContainerInput.PICKUP, guest);
             helper.assertTrue(menu.getCarried().isEmpty(), "Build permits replacing the terminal filter cell");
             data.update(id, data.policy(id).trust(owner.getUUID(), guest.getUUID(), Permission.VIEW.bit()));
-            menu.clicked(slot.index, 0, ClickType.PICKUP, guest);
+            menu.clicked(slot.index, 0, ContainerInput.PICKUP, guest);
             helper.assertTrue(menu.getCarried().isEmpty(), "filter-cell slots recheck revoked Build");
             guest.containerMenu = guest.inventoryMenu;
             helper.succeed();
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void terminalBlockEntityReloadPreservesOwnership(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -150,7 +149,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void nativeHardwareAndRevokedDriveActions(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -191,7 +190,7 @@ public final class HardwareGameTests {
             var menu = new DriveMenu(91, guest.getInventory(), drive);
             guest.containerMenu = menu;
             data.update(id, data.policy(id).trust(owner.getUUID(), guest.getUUID(), Permission.EXTRACT.bit()));
-            for (var mode : List.of(ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.SWAP, ClickType.THROW, ClickType.PICKUP_ALL)) {
+            for (var mode : List.of(ContainerInput.PICKUP, ContainerInput.QUICK_MOVE, ContainerInput.SWAP, ContainerInput.THROW, ContainerInput.PICKUP_ALL)) {
                 menu.clicked(0, 0, mode, guest);
                 helper.assertTrue(menu.getCarried().isEmpty()
                                 && ItemStack.isSameItemSameComponents(cell, drive.getInternalInventory().getStackInSlot(0)),
@@ -202,9 +201,9 @@ public final class HardwareGameTests {
             menu.swapSlotContents(0, hotbar.index);
             helper.assertValueEqual(0, guest.getInventory().countItem(cell.getItem()), "direct quick-move and swaps cannot steal cells");
             menu.setCarried(cell.copy());
-            menu.clicked(-999, 0, ClickType.QUICK_CRAFT, guest);
-            menu.clicked(1, 1, ClickType.QUICK_CRAFT, guest);
-            menu.clicked(-999, 2, ClickType.QUICK_CRAFT, guest);
+            menu.clicked(-999, 0, ContainerInput.QUICK_CRAFT, guest);
+            menu.clicked(1, 1, ContainerInput.QUICK_CRAFT, guest);
+            menu.clicked(-999, 2, ContainerInput.QUICK_CRAFT, guest);
             helper.assertTrue(menu.getCarried().getCount() == 1 && drive.getInternalInventory().getStackInSlot(1).isEmpty(),
                     "revoked Build must reject drag insertion without losing the carried cell");
             menu.setCarried(ItemStack.EMPTY);
@@ -215,7 +214,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void wirelessCollectionAndShortcutRange(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -258,7 +257,7 @@ public final class HardwareGameTests {
                 appeng.items.tools.powered.WirelessTerminalItem.LINKABLE_HANDLER.link(stack,
                         net.minecraft.core.GlobalPos.of(level.dimension(), center.south()));
                 guest.getInventory().setItem(0, stack);
-                guest.getInventory().selected = 1;
+                guest.getInventory().setSelectedSlot(1);
                 guest.getInventory().setItem(1, new ItemStack(Items.IRON_INGOT));
                 data.update(id, data.policy(id).trust(owner.getUUID(), guest.getUUID(),
                         Permission.INSERT.bit() | Permission.EXTRACT.bit()));
@@ -288,7 +287,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void p2pAttunementRequiresBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -314,7 +313,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void p2pAttunementChecksNewOutwardConnection(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -339,7 +338,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void monitorConfigurationPreservesPermittedTransfers(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -390,7 +389,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void facadePlacementRequiresBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -425,7 +424,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void conflictOwnerCanWrenchOwnTerminalThroughEvent(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -452,7 +451,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 120)
+    @GameTest(timeoutTicks = 120)
     public static void ordinaryDriveMiningWrenchAndMenus(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -482,16 +481,16 @@ public final class HardwareGameTests {
                 helper.assertValueEqual(InteractionResult.FAIL, appeng.hooks.WrenchHook.onPlayerUseBlock(guest, level,
                         InteractionHand.MAIN_HAND, hit), "native wrench path must reject outsiders");
                 helper.assertTrue(ItemStack.isSameItemSameComponents(cell, drive.getInternalInventory().getStackInSlot(0)), "denied removal preserves cell contents");
-                helper.assertFalse(SecurityAccess.opening(guest, drive, ResourceLocation.parse("ae2:drive")), "drive menu requires Build");
-                helper.assertTrue(SecurityAccess.opening(builder, drive, ResourceLocation.parse("ae2:drive")), "Build permits drive menu without Extract");
+                helper.assertFalse(SecurityAccess.opening(guest, drive, Identifier.parse("ae2:drive")), "drive menu requires Build");
+                helper.assertTrue(SecurityAccess.opening(builder, drive, Identifier.parse("ae2:drive")), "Build permits drive menu without Extract");
                 var menu = new DriveMenu(81, builder.getInventory(), drive);
                 builder.containerMenu = menu;
-                menu.clicked(0, 0, ClickType.PICKUP, builder);
+                menu.clicked(0, 0, ContainerInput.PICKUP, builder);
                 helper.assertTrue(ItemStack.isSameItemSameComponents(cell, menu.getCarried()), "Build may manually collect a filled cell");
-                menu.clicked(0, 0, ClickType.PICKUP, builder);
+                menu.clicked(0, 0, ContainerInput.PICKUP, builder);
                 helper.assertTrue(menu.getCarried().isEmpty(), "manual replacement must conserve the cell");
                 builder.setPos(Vec3.atCenterOf(drivePos).add(8.01, 0, 0));
-                menu.clicked(0, 0, ClickType.PICKUP, builder);
+                menu.clicked(0, 0, ContainerInput.PICKUP, builder);
                 helper.assertTrue(menu.getCarried().isEmpty() && drive.getInternalInventory().getStackInSlot(0).getCount() == 1, "far-away clicks cannot move cells");
                 builder.setPos(Vec3.atCenterOf(drivePos));
                 builder.containerMenu = builder.inventoryMenu;
@@ -500,7 +499,7 @@ public final class HardwareGameTests {
                 helper.assertTrue(appeng.hooks.WrenchHook.onPlayerUseBlock(builder, level, InteractionHand.MAIN_HAND, hit).consumesAction(), "Build allows native dismantling");
                 helper.assertTrue(level.isEmptyBlock(drivePos), "authorized dismantling removes drive");
                 helper.assertValueEqual(1, builder.getInventory().countItem(cell.getItem()), "dismantling returns exactly one cell");
-                var recovered = builder.getInventory().items.stream().filter(stack -> stack.is(cell.getItem())).findFirst().orElseThrow();
+                var recovered = builder.getInventory().getNonEquipmentItems().stream().filter(stack -> stack.is(cell.getItem())).findFirst().orElseThrow();
                 helper.assertTrue(ItemStack.isSameItemSameComponents(cell, recovered), "recovered cell retains contents");
                 helper.assertFalse(guest.gameMode.destroyBlock(center), "terminal-containing block remains owner-only");
                 builder.containerMenu = builder.inventoryMenu;
@@ -509,7 +508,26 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 120)
+    /** Takes one of whatever the slot reports, as a pipe does; without {@code commit} it is only a simulation. */
+    private static int extract(ResourceHandler<ItemResource> handler, int slot, boolean commit) {
+        var resource = handler.getResource(slot);
+        if (resource.isEmpty()) return 0;
+        try (var transaction = Transaction.openRoot()) {
+            int extracted = handler.extract(slot, resource, 1, transaction);
+            if (commit) transaction.commit();
+            return extracted;
+        }
+    }
+
+    private static int insert(ResourceHandler<ItemResource> handler, int slot, ItemStack stack, boolean commit) {
+        try (var transaction = Transaction.openRoot()) {
+            int inserted = handler.insert(slot, ItemResource.of(stack), stack.getCount(), transaction);
+            if (commit) transaction.commit();
+            return inserted;
+        }
+    }
+
+    @GameTest(timeoutTicks = 120)
     public static void cachedCellHandlersFollowProtectionOnEveryFace(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -520,7 +538,7 @@ public final class HardwareGameTests {
         for (int i = 0; i < blocks.size(); i++) level.setBlockAndUpdate(positions.get(i), blocks.get(i).defaultBlockState());
         helper.runAfterDelay(20, () -> {
             var hosts = positions.stream().map(pos -> (AEBaseInvBlockEntity) level.getBlockEntity(pos)).toList();
-            var handlers = new ArrayList<IItemHandler>();
+            var handlers = new ArrayList<ResourceHandler<ItemResource>>();
             for (var host : hosts) {
                 host.getInternalInventory().setItemDirect(host instanceof MEChestBlockEntity ? 1 : 0,
                         host instanceof appeng.blockentity.spatial.SpatialIOPortBlockEntity ? AEItems.SPATIAL_CELL2.stack() : filledCell());
@@ -531,36 +549,102 @@ public final class HardwareGameTests {
                 handlers.add(host.getExposedItemHandler(null));
             }
             var cachedDrive = hosts.getFirst().getExposedItemHandler(null);
-            helper.assertFalse(cachedDrive.extractItem(0, 1, true).isEmpty(), "public cells support simulated machine extraction");
+            helper.assertValueEqual(1, extract(cachedDrive, 0, false), "public cells support simulated machine extraction");
             var terminal = PartHelper.setPart(level, center, Direction.UP, owner, MESecurity.TERMINAL_ITEM.get());
             helper.runAfterDelay(20, () -> {
                 for (var handler : handlers) {
-                    for (int slot = 0; slot < handler.getSlots(); slot++) {
+                    for (int slot = 0; slot < handler.size(); slot++) {
                         // The chest input buffer is deliberately not a physical cell slot.
-                        helper.assertTrue(handler.extractItem(slot, 1, true).isEmpty(), "cached simulated extraction cannot remove a cell");
-                        helper.assertTrue(handler.extractItem(slot, 1, false).isEmpty(), "cached actual extraction cannot remove a cell");
+                        helper.assertValueEqual(0, extract(handler, slot, false), "cached simulated extraction cannot remove a cell");
+                        helper.assertValueEqual(0, extract(handler, slot, true), "cached actual extraction cannot remove a cell");
                     }
+                    // Machines usually ask for an item without naming a slot.
+                    for (var cell : List.of(filledCell(), AEItems.SPATIAL_CELL2.stack())) {
+                        try (var transaction = Transaction.openRoot()) {
+                            helper.assertValueEqual(0, handler.extract(ItemResource.of(cell), 1, transaction),
+                                    "extraction without a slot cannot remove a cell");
+                            transaction.commit();
+                        }
+                    }
+                    helper.assertFalse(handler instanceof IndexModifier, "nothing may set a cell slot directly");
                 }
                 var chest = (MEChestBlockEntity) hosts.get(1);
                 chest.injectAEPower(1000, Actionable.MODULATE);
                 var input = chest.getExposedItemHandler(chest.getFront().getOpposite());
-                helper.assertTrue(input.insertItem(0, new ItemStack(Items.IRON_INGOT), false).isEmpty(), "ordinary chest input automation must remain available");
-                helper.assertFalse(cachedDrive.insertItem(1, filledCell(), true).isEmpty(), "protected simulated disk insertion is denied");
-                helper.assertFalse(cachedDrive.insertItem(1, filledCell(), false).isEmpty(), "protected disk insertion is denied");
+                helper.assertValueEqual(1, insert(input, 0, new ItemStack(Items.IRON_INGOT), true), "ordinary chest input automation must remain available");
+                helper.assertValueEqual(0, insert(cachedDrive, 1, filledCell(), false), "protected simulated disk insertion is denied");
+                helper.assertValueEqual(0, insert(cachedDrive, 1, filledCell(), true), "protected disk insertion is denied");
+                try (var transaction = Transaction.openRoot()) {
+                    helper.assertValueEqual(0, cachedDrive.insert(ItemResource.of(filledCell()), 1, transaction),
+                            "protected disk insertion without a slot is denied");
+                    transaction.commit();
+                }
                 helper.assertValueEqual(1, hosts.getFirst().getInternalInventory().getStackInSlot(0).getCount(), "cached attempts preserve the installed cell");
                 var hit = new BlockHitResult(Vec3.atCenterOf(center).add(0, .49, 0), Direction.UP, center, false);
                 ((appeng.blockentity.networking.CableBusBlockEntity) level.getBlockEntity(center)).disassembleWithWrench(owner, level, hit, ItemStack.EMPTY);
                 helper.assertTrue(SecuritySavedData.get(level.getServer()).retired(terminal.terminalId()), "owner removal retires the policy");
                 // The handler caches its protection answer for one tick, so the change shows from the next tick.
                 helper.runAfterDelay(2, () -> {
-                    helper.assertFalse(cachedDrive.extractItem(0, 1, false).isEmpty(), "the same cached handler becomes public after terminal removal");
+                    helper.assertValueEqual(1, extract(cachedDrive, 0, true), "the same cached handler becomes public after terminal removal");
                     helper.succeed();
                 });
             });
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    /** A hopper is the plainest machine there is, and goes through the same capability as every pipe. */
+    @GameTest(timeoutTicks = 120)
+    public static void hoppersCannotEmptyAProtectedDrive(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var center = helper.absolutePos(CENTER);
+        var owner = player(level, "HopperOwner", center);
+        terminal(level, center, owner);
+        var protectedPos = center.east();
+        var publicPos = center.offset(4, 0, 0);
+        for (var pos : List.of(protectedPos, publicPos)) {
+            level.setBlockAndUpdate(pos, AEBlocks.DRIVE.block().defaultBlockState());
+        }
+        helper.runAfterDelay(20, () -> {
+            for (var pos : List.of(protectedPos, publicPos)) {
+                ((DriveBlockEntity) level.getBlockEntity(pos)).getInternalInventory().setItemDirect(0, filledCell());
+                level.setBlockAndUpdate(pos.below(), Blocks.HOPPER.defaultBlockState());
+            }
+            helper.runAfterDelay(30, () -> {
+                helper.assertTrue(((DriveBlockEntity) level.getBlockEntity(publicPos)).getInternalInventory().getStackInSlot(0).isEmpty(),
+                        "a hopper does empty a drive nobody protects");
+                helper.assertTrue(((Container) level.getBlockEntity(protectedPos.below())).isEmpty(), "the hopper got nothing");
+                helper.assertFalse(((DriveBlockEntity) level.getBlockEntity(protectedPos)).getInternalInventory().getStackInSlot(0).isEmpty(),
+                        "the protected cell stays in its drive");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** Tiny TNT breaks blocks itself, without asking anyone. */
+    @GameTest(timeoutTicks = 100)
+    public static void tinyTntLeavesProtectedHardwareAlone(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var center = helper.absolutePos(CENTER);
+        var owner = player(level, "TinyTntOwner", center);
+        terminal(level, center, owner);
+        var publicPos = center.offset(5, 0, 0);
+        PartHelper.setPart(level, publicPos, null, owner, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
+        helper.runAfterDelay(20, () -> {
+            for (var pos : List.of(center, publicPos)) {
+                var tnt = new appeng.entity.TinyTNTPrimedEntity(level, pos.getX() + .5, pos.getY() + 1.1, pos.getZ() + .5, owner);
+                tnt.setFuse(2);
+                level.addFreshEntity(tnt);
+            }
+            helper.runAfterDelay(20, () -> {
+                helper.assertTrue(level.isEmptyBlock(publicPos), "tiny TNT does break a public cable");
+                helper.assertTrue(PartHelper.getPart(level, center, Direction.UP) instanceof SecurityTerminalPart,
+                        "the protected cable and its terminal survive");
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(timeoutTicks = 100)
     public static void explosionsProtectHardwareAndWholeCableBus(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -581,7 +665,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 120)
+    @GameTest(timeoutTicks = 120)
     public static void craftingCompletionAndUpgradeRequireBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -607,7 +691,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 120)
+    @GameTest(timeoutTicks = 120)
     public static void quantumAndPylonCompletionCheckRemoteConnections(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -636,7 +720,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void chargerNeedsInsertAndExtract(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -674,7 +758,7 @@ public final class HardwareGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void aChargerOnAnUnprotectedNetworkWorksForEveryone(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);

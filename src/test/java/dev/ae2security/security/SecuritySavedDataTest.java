@@ -11,15 +11,23 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.storage.SavedDataStorage;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.core.UUIDUtil;
+import net.neoforged.testframework.junit.EphemeralTestServerProvider;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(EphemeralTestServerProvider.class)
 class SecuritySavedDataTest {
-    private static final String NAME = "ae2security_policies";
+    /** Items have no components, and so no usable keys, until a server has loaded its data. */
+    @BeforeAll static void loadItemComponents() { EphemeralTestServerProvider.grabServer(); }
+
+    private static final String FILE = "ae2security/policies.dat";
 
     @Test void worldDataPreservesPoliciesDirectoryAndRetirements() {
         var data = new SecuritySavedData();
@@ -35,8 +43,8 @@ class SecuritySavedDataTest {
         data.update(terminal, data.policy(terminal).trust(owner, builder, Permission.BUILD.bit()));
         data.reconcileChunks(terminal, Set.of(new SecuritySavedData.ChunkKey("minecraft:overworld", 3, -2)), chunk -> false);
 
-        var serialized = data.save(new CompoundTag(), RegistryAccess.EMPTY);
-        var restored = SecuritySavedData.load(serialized, RegistryAccess.EMPTY);
+        var serialized = data.save(NbtOps.INSTANCE);
+        var restored = SecuritySavedData.load(serialized, NbtOps.INSTANCE, FILE);
         assertEquals(data.policy(terminal), restored.policy(terminal));
         assertTrue(restored.policy(terminal).allows(builder, Permission.BUILD));
         assertFalse(restored.policy(terminal).allows(builder, Permission.EXTRACT));
@@ -44,7 +52,7 @@ class SecuritySavedDataTest {
         assertEquals(data.footprint(terminal), restored.footprint(terminal));
         assertTrue(restored.retired(retired));
         assertNull(restored.policy(retired));
-        assertEquals(serialized, restored.save(new CompoundTag(), RegistryAccess.EMPTY));
+        assertEquals(serialized, restored.save(NbtOps.INSTANCE));
         assertThrows(IllegalStateException.class, () -> restored.create(retired, owner));
     }
 
@@ -61,7 +69,7 @@ class SecuritySavedDataTest {
     }
 
     @Test void newDataIsWrittenAsFormatFour() {
-        assertEquals(4, new SecuritySavedData().save(new CompoundTag(), RegistryAccess.EMPTY).getInt("format"));
+        assertEquals(4, new SecuritySavedData().save(NbtOps.INSTANCE).getIntOr("format", 0));
     }
 
     @Test void developmentFormatsGrantCollectToEveryEntryWithCraft() {
@@ -71,13 +79,13 @@ class SecuritySavedDataTest {
         var extractor = UUID.randomUUID();
         var collector = UUID.randomUUID();
         var saved = collectWorld(terminal, owner, crafter, extractor, collector)
-                .save(new CompoundTag(), RegistryAccess.EMPTY);
+                .save(NbtOps.INSTANCE);
         // Development formats 2 and 3 let Craft collect, so they take the Craft-implies-Collect migration.
         for (var version : new int[] {3, 2}) {
             var legacy = saved.copy();
             if (version < 0) legacy.remove("format");
             else legacy.putInt("format", version);
-            var policy = SecuritySavedData.load(legacy, RegistryAccess.EMPTY).policy(terminal);
+            var policy = SecuritySavedData.load(legacy, NbtOps.INSTANCE, FILE).policy(terminal);
             assertEquals(CRAFT_ONLY | Permission.COLLECT.bit(), policy.permissions(crafter), "format " + version);
             assertTrue(policy.allows(crafter, Permission.COLLECT));
             assertEquals(Permission.VIEW.bit() | Permission.EXTRACT.bit(), policy.permissions(extractor));
@@ -93,13 +101,13 @@ class SecuritySavedDataTest {
         var extractor = UUID.randomUUID();
         var collector = UUID.randomUUID();
         var saved = collectWorld(terminal, owner, crafter, extractor, collector)
-                .save(new CompoundTag(), RegistryAccess.EMPTY);
+                .save(NbtOps.INSTANCE);
         // Published 1.0.0 and 1.1.0 wrote format 1 and had no collection; a missing format counts as format 1.
         for (var version : new int[] {1, -1}) {
             var legacy = saved.copy();
             if (version < 0) legacy.remove("format");
             else legacy.putInt("format", version);
-            var policy = SecuritySavedData.load(legacy, RegistryAccess.EMPTY).policy(terminal);
+            var policy = SecuritySavedData.load(legacy, NbtOps.INSTANCE, FILE).policy(terminal);
             assertEquals(CRAFT_ONLY, policy.permissions(crafter), "format " + version);
             assertFalse(policy.allows(crafter, Permission.COLLECT), "format " + version);
         }
@@ -110,22 +118,22 @@ class SecuritySavedDataTest {
         var owner = UUID.randomUUID();
         var crafter = UUID.randomUUID();
         var saved = collectWorld(terminal, owner, crafter, UUID.randomUUID(), UUID.randomUUID())
-                .save(new CompoundTag(), RegistryAccess.EMPTY);
-        assertEquals(4, saved.getInt("format"));
-        var policy = SecuritySavedData.load(saved, RegistryAccess.EMPTY).policy(terminal);
+                .save(NbtOps.INSTANCE);
+        assertEquals(4, saved.getIntOr("format", 0));
+        var policy = SecuritySavedData.load(saved, NbtOps.INSTANCE, FILE).policy(terminal);
         assertEquals(CRAFT_ONLY, policy.permissions(crafter), "an owner's Craft-without-Collect choice survives");
         assertFalse(policy.allows(crafter, Permission.COLLECT));
 
         // Migrating once, then the owner removing Collect, must survive further save and load cycles.
         var legacy = saved.copy();
         legacy.putInt("format", 3);
-        var migrated = SecuritySavedData.load(legacy, RegistryAccess.EMPTY);
+        var migrated = SecuritySavedData.load(legacy, NbtOps.INSTANCE, FILE);
         migrated.update(terminal, migrated.policy(terminal).trust(owner, crafter, CRAFT_ONLY));
-        var resaved = migrated.save(new CompoundTag(), RegistryAccess.EMPTY);
-        assertEquals(4, resaved.getInt("format"));
-        var reloaded = SecuritySavedData.load(resaved, RegistryAccess.EMPTY);
+        var resaved = migrated.save(NbtOps.INSTANCE);
+        assertEquals(4, resaved.getIntOr("format", 0));
+        var reloaded = SecuritySavedData.load(resaved, NbtOps.INSTANCE, FILE);
         assertFalse(reloaded.policy(terminal).allows(crafter, Permission.COLLECT));
-        assertEquals(resaved, reloaded.save(new CompoundTag(), RegistryAccess.EMPTY));
+        assertEquals(resaved, reloaded.save(NbtOps.INSTANCE));
     }
 
     /** One live terminal, one tombstone and one directory entry, as written to disk. */
@@ -137,31 +145,31 @@ class SecuritySavedDataTest {
         data.create(removed, owner);
         data.retire(removed);
         data.rememberPlayer(owner, "Owner");
-        return data.save(new CompoundTag(), RegistryAccess.EMPTY);
+        return data.save(NbtOps.INSTANCE);
     }
 
     private static void assertCorrupt(CompoundTag tag) {
         var error = assertThrows(SecuritySavedData.CorruptDataError.class,
-                () -> SecuritySavedData.load(tag, RegistryAccess.EMPTY));
-        assertTrue(error.getMessage().contains("data/" + NAME + ".dat"), "the message must name the file");
+                () -> SecuritySavedData.load(tag, NbtOps.INSTANCE, FILE));
+        assertTrue(error.getMessage().contains("data/" + FILE), "the message must name the file");
         assertTrue(error.getMessage().contains("backup"), "the message must say how to recover");
     }
 
     @Test void malformedPolicyOrTombstoneDataIsAnErrorNotAnEmptyInstance() {
         var noTerminal = savedWorld();
-        noTerminal.getList("policies", Tag.TAG_COMPOUND).getCompound(0).remove("terminal");
+        noTerminal.getListOrEmpty("policies").getCompoundOrEmpty(0).remove("terminal");
         assertCorrupt(noTerminal);
 
         var noOwner = savedWorld();
-        noOwner.getList("policies", Tag.TAG_COMPOUND).getCompound(0).getCompound("policy").remove("owner");
+        noOwner.getListOrEmpty("policies").getCompoundOrEmpty(0).getCompoundOrEmpty("policy").remove("owner");
         assertCorrupt(noOwner);
 
         var noPolicy = savedWorld();
-        noPolicy.getList("policies", Tag.TAG_COMPOUND).getCompound(0).remove("policy");
+        noPolicy.getListOrEmpty("policies").getCompoundOrEmpty(0).remove("policy");
         assertCorrupt(noPolicy);
 
         var shortTombstone = savedWorld();
-        shortTombstone.getList("retired", Tag.TAG_INT_ARRAY).set(0, new IntArrayTag(new int[] {1, 2}));
+        shortTombstone.getListOrEmpty("retired").set(0, new IntArrayTag(new int[] {1, 2}));
         assertCorrupt(shortTombstone);
 
         var wrongKind = savedWorld();
@@ -173,54 +181,74 @@ class SecuritySavedDataTest {
     }
 
     @Test void unreadableFileNeverBecomesAFreshSaveableInstance(@TempDir Path folder) throws Exception {
-        var file = folder.resolve(NAME + ".dat");
+        var file = folder.resolve(FILE);
+        Files.createDirectories(file.getParent());
         var malformed = savedWorld();
-        malformed.getList("policies", Tag.TAG_COMPOUND).getCompound(0).remove("terminal");
+        malformed.getListOrEmpty("policies").getCompoundOrEmpty(0).remove("terminal");
         var root = new CompoundTag();
         root.put("data", malformed);
         NbtIo.writeCompressed(root, file);
         byte[] original = Files.readAllBytes(file);
-        assertThrows(SecuritySavedData.CorruptDataError.class, () -> storage(folder)
-                .computeIfAbsent(SecuritySavedData.factory(() -> file), NAME));
+        assertThrows(SecuritySavedData.CorruptDataError.class, () -> open(folder));
         assertArrayEquals(original, Files.readAllBytes(file), "a failed load must leave the file as it was");
 
         Files.writeString(file, "this is not NBT");
-        assertThrows(SecuritySavedData.CorruptDataError.class, () -> storage(folder)
-                .computeIfAbsent(SecuritySavedData.factory(() -> file), NAME));
+        assertThrows(SecuritySavedData.CorruptDataError.class, () -> open(folder));
+
+        NbtIo.writeCompressed(new CompoundTag(), file);
+        assertThrows(SecuritySavedData.CorruptDataError.class, () -> open(folder), "NBT without any data in it");
 
         root.put("data", savedWorld());
         NbtIo.writeCompressed(root, file);
-        var loaded = storage(folder).computeIfAbsent(SecuritySavedData.factory(() -> file), NAME);
+        var loaded = open(folder);
         assertEquals(1, loaded.players().size(), "a readable file still loads through the same path");
 
         Files.delete(file);
-        var fresh = storage(folder).computeIfAbsent(SecuritySavedData.factory(() -> file), NAME);
+        var fresh = open(folder);
         assertTrue(fresh.players().isEmpty(), "a world without the file starts empty");
     }
 
-    private static DimensionDataStorage storage(Path folder) {
+    @Test void dataWrittenByTheGameIsReadBackByTheGame(@TempDir Path folder) {
+        var terminal = UUID.randomUUID();
+        var owner = UUID.randomUUID();
+        try (var storage = storage(folder)) {
+            var data = SecuritySavedData.get(storage, folder, RegistryAccess.EMPTY);
+            assertSame(data, SecuritySavedData.get(storage, folder, RegistryAccess.EMPTY));
+            data.create(terminal, owner);
+            data.recordCraftedOutput(terminal, owner, new GenericStack(AEItemKey.of(Items.DIAMOND), 3));
+        }
+        var restored = open(folder);
+        assertEquals(SecurityPolicy.create(owner), restored.policy(terminal));
+        assertEquals(3, restored.craftedAmount(terminal, owner, AEItemKey.of(Items.DIAMOND)));
+    }
+
+    private static SecuritySavedData open(Path folder) {
+        return SecuritySavedData.get(storage(folder), folder, RegistryAccess.EMPTY);
+    }
+
+    static SavedDataStorage storage(Path folder) {
         // The data fixer is only consulted for vanilla data types; this one has none.
-        return new DimensionDataStorage(folder.toFile(), null, RegistryAccess.EMPTY);
+        return new SavedDataStorage(null, folder, null, RegistryAccess.EMPTY);
     }
 
     @Test void badDirectoryAndAllowanceRowsAreSkipped() {
         var tag = savedWorld();
-        var known = tag.getList("players", Tag.TAG_COMPOUND);
-        var good = known.getCompound(0).copy();
+        var known = tag.getListOrEmpty("players");
+        var good = known.getCompoundOrEmpty(0).copy();
         var noId = new CompoundTag();
         noId.putString("name", "Nobody");
         known.add(noId);
         var noName = new CompoundTag();
-        noName.putUUID("id", UUID.randomUUID());
+        noName.store("id", UUIDUtil.CODEC, UUID.randomUUID());
         known.add(noName);
-        var outputs = tag.getList("craftedOutputs", Tag.TAG_COMPOUND);
+        var outputs = tag.getListOrEmpty("craftedOutputs");
         outputs.add(new CompoundTag());
 
-        var restored = SecuritySavedData.load(tag, RegistryAccess.EMPTY);
+        var restored = SecuritySavedData.load(tag, NbtOps.INSTANCE, FILE);
         assertEquals(1, restored.players().size());
-        assertEquals("Owner", restored.name(good.getUUID("id")));
-        assertEquals(1, restored.save(new CompoundTag(), RegistryAccess.EMPTY)
-                .getList("policies", Tag.TAG_COMPOUND).size(), "policies still load beside a bad directory row");
+        assertEquals("Owner", restored.name(good.read("id", UUIDUtil.CODEC).orElseThrow()));
+        assertEquals(1, restored.save(NbtOps.INSTANCE)
+                .getListOrEmpty("policies").size(), "policies still load beside a bad directory row");
     }
 
     @Test void directoryIsAnsweredWithoutCopyingIt() {
@@ -340,9 +368,9 @@ class SecuritySavedDataTest {
         data.reconcileChunks(terminal, Set.of(chunk(0, 0), chunk(7, -3),
                 new SecuritySavedData.ChunkKey("minecraft:the_nether", 1, 2)), c -> false);
         data.reconcileChunks(terminal, Set.of(chunk(0, 0)), c -> c.x() == 7);
-        var saved = data.save(new CompoundTag(), RegistryAccess.EMPTY);
-        assertEquals(SecuritySavedData.FORMAT, saved.getInt("format"));
-        var restored = SecuritySavedData.load(saved, RegistryAccess.EMPTY);
+        var saved = data.save(NbtOps.INSTANCE);
+        assertEquals(SecuritySavedData.FORMAT, saved.getIntOr("format", 0));
+        var restored = SecuritySavedData.load(saved, NbtOps.INSTANCE, FILE);
         assertEquals(Set.of(chunk(0, 0), new SecuritySavedData.ChunkKey("minecraft:the_nether", 1, 2)),
                 restored.footprint(terminal));
     }
@@ -386,13 +414,13 @@ class SecuritySavedDataTest {
         assertEquals(new UUID(1, SecuritySavedData.MAX_DENIALS + 4), data.denials(terminal).getFirst().player());
         assertEquals(64, data.denials(terminal).getFirst().name().length(), "the most the packet can carry");
 
-        var saved = data.save(new CompoundTag(), RegistryAccess.EMPTY);
-        assertEquals(data.denials(terminal), SecuritySavedData.load(saved, RegistryAccess.EMPTY).denials(terminal));
+        var saved = data.save(NbtOps.INSTANCE);
+        assertEquals(data.denials(terminal), SecuritySavedData.load(saved, NbtOps.INSTANCE, FILE).denials(terminal));
 
-        var rows = saved.getList("policies", Tag.TAG_COMPOUND).getCompound(0).getList("denials", Tag.TAG_COMPOUND);
-        rows.getCompound(0).putString("permission", "FROM_A_NEWER_VERSION");
-        rows.getCompound(1).remove("player");
+        var rows = saved.getListOrEmpty("policies").getCompoundOrEmpty(0).getListOrEmpty("denials");
+        rows.getCompoundOrEmpty(0).putString("permission", "FROM_A_NEWER_VERSION");
+        rows.getCompoundOrEmpty(1).remove("player");
         assertEquals(SecuritySavedData.MAX_DENIALS - 2,
-                SecuritySavedData.load(saved, RegistryAccess.EMPTY).denials(terminal).size(), "bad entries are dropped");
+                SecuritySavedData.load(saved, NbtOps.INSTANCE, FILE).denials(terminal).size(), "bad entries are dropped");
     }
 }

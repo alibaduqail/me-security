@@ -26,7 +26,7 @@ public record PlayerMenuStorage(MEStorage delegate, Object host, Player player) 
         if (delegate instanceof GridBoundStorage network && network.ae2security$grid() != grid) return 0;
         var terminal = SecurityAccess.craftingTerminal(grid);
         var data = terminal != null && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
-                ? SecuritySavedData.get(serverPlayer.server) : null;
+                ? SecuritySavedData.get(serverPlayer.level().getServer()) : null;
         long allowance = data == null ? 0 : data.craftedAmount(terminal, player.getUUID(), key);
         long extracted = delegate.extract(key, limit, mode, playerSource);
         // SupplierStorage may hide NetworkStorage; only spend what the delegate has not already charged.

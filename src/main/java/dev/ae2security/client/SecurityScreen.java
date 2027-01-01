@@ -31,15 +31,18 @@ import dev.ae2security.security.Permission;
 import guideme.GuidesCommon;
 import guideme.PageAnchor;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * The owner's management screen, laid out like an AE2 terminal: a framed AE2 background with
@@ -96,11 +99,10 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
     private List<DenialLog.Entry> displayedDenials = List.of();
 
     public SecurityScreen(SecurityMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title);
-        this.style = StyleManager.loadStyleDoc("/screens/ae2security/security_terminal.json");
+        var style = StyleManager.loadStyleDoc("/screens/ae2security/security_terminal.json");
         var frame = style.getGeneratedBackground();
-        imageWidth = frame.getWidth();
-        imageHeight = frame.getHeight();
+        super(menu, inventory, title, frame.getWidth(), frame.getHeight());
+        this.style = style;
         searchBox = SecurityGui.box(style, "search", imageWidth, imageHeight);
         listBox = SecurityGui.box(style, "playerList", imageWidth, imageHeight);
         scrollBox = SecurityGui.box(style, "playerScrollbar", imageWidth, imageHeight);
@@ -118,7 +120,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
 
         var help = new OpenGuideButton(button -> {
             if (minecraft != null && minecraft.player != null) {
-                GuidesCommon.openGuide(minecraft.player, ResourceLocation.parse("ae2:guide"),
+                GuidesCommon.openGuide(minecraft.player, Identifier.parse("ae2:guide"),
                         PageAnchor.page(MESecurity.id("security_terminal.md")));
             }
         });
@@ -318,8 +320,8 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
             transferRequested = true;
             send(EditPolicy.Action.TRANSFER, 0, transferInput);
         } else if (minecraft != null && minecraft.player != null) {
-            minecraft.player.displayClientMessage(Component.translatable(
-                    "message.ae2security.transfer_name_mismatch", player.name()), true);
+            minecraft.player.sendOverlayMessage(Component.translatable(
+                    "message.ae2security.transfer_name_mismatch", player.name()));
             setFocused(transferName);
         }
     }
@@ -450,7 +452,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
             return;
         }
         lastEditWasTransfer = action == EditPolicy.Action.TRANSFER;
-        PacketDistributor.sendToServer(new EditPolicy(menu.containerId, requestId, snapshot.revision(), target,
+        ClientPacketDistributor.sendToServer(new EditPolicy(menu.containerId, requestId, snapshot.revision(), target,
                 action, mask, confirmation));
         refreshControls();
     }
@@ -491,7 +493,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
         activeScroll().tick();
         followScrollbar();
         var request = menu.snapshot() == null ? null : players.poll(menu.containerId);
-        if (request != null) PacketDistributor.sendToServer(request);
+        if (request != null) ClientPacketDistributor.sendToServer(request);
         var update = players.accept(menu.searchResult());
         if (update != PlayerListState.Update.IGNORED) {
             if (update == PlayerListState.Update.SELECTION_STALE) {
@@ -503,9 +505,9 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
         if (popupOpen()) {
-            var action = popup.keyPressed(keyCode, scanCode, modifiers);
+            var action = popup.keyPressed(event);
             if (action == TransferPopup.KeyAction.CANCEL) cancelTransfer();
             if (action == TransferPopup.KeyAction.CONFIRM) transferOwnership();
             // Nothing behind the popup sees keys; the inventory key types into its field.
@@ -513,12 +515,16 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
         }
         if ((search != null && search.isFocused() || transferName != null && transferName.isFocused())
                 && minecraft != null
-                && minecraft.options.keyInventory.isActiveAndMatches(InputConstants.getKey(keyCode, scanCode))) {
+                && minecraft.options.keyInventory.isActiveAndMatches(InputConstants.getKey(event))) {
             // Inventory keys are configurable. When the focused field receives that character,
             // keep the screen open and let the matching charTyped event enter it normally.
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
+    }
+
+    private Point local(MouseButtonEvent event) {
+        return local(event.x(), event.y());
     }
 
     private Point local(double mouseX, double mouseY) {
@@ -526,29 +532,29 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
     }
 
     @Override
-    public boolean charTyped(char codePoint, int modifiers) {
-        if (!popupOpen()) return super.charTyped(codePoint, modifiers);
-        transferName.charTyped(codePoint, modifiers);
+    public boolean charTyped(CharacterEvent event) {
+        if (!popupOpen()) return super.charTyped(event);
+        transferName.charTyped(event);
         return true;
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (popupOpen()) {
-            if (transferName.isMouseOver(mouseX, mouseY)) setFocused(transferName);
-            popup.mouseClicked(mouseX, mouseY, button);
+            if (transferName.isMouseOver(event.x(), event.y())) setFocused(transferName);
+            popup.mouseClicked(event, doubleClick);
             return true;
         }
-        if (activeScroll().mouseClicked(local(mouseX, mouseY), button)) {
+        if (activeScroll().mouseClicked(local(event), event.button())) {
             followScrollbar();
             return true;
         }
-        if (!logOpen && button == 1 && searchBox.contains((int) mouseX - leftPos, (int) mouseY - topPos)) {
+        if (!logOpen && event.button() == 1 && local(event).isIn(searchBox)) {
             search.setValue("");
             setFocused(search);
             return true;
         }
-        boolean handled = super.mouseClicked(mouseX, mouseY, button);
+        boolean handled = super.mouseClicked(event, doubleClick);
         // Minecraft focuses the clicked tab after its callback opens the popup.
         if (popupOpen()) {
             setFocused(transferName);
@@ -561,20 +567,20 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (popupOpen()) return true;
-        if (activeScroll().mouseDragged(local(mouseX, mouseY), button)) {
+        if (activeScroll().mouseDragged(local(event), event.button())) {
             followScrollbar();
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (popupOpen()) return popup.mouseReleased(mouseX, mouseY, button);
-        activeScroll().mouseReleased(local(mouseX, mouseY), button);
-        return super.mouseReleased(mouseX, mouseY, button);
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (popupOpen()) return popup.mouseReleased(event);
+        activeScroll().mouseReleased(local(event), event.button());
+        return super.mouseReleased(event);
     }
 
     @Override
@@ -588,7 +594,9 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(graphics, mouseX, mouseY, partialTick);
+        toolbar.updateBeforeRender();
         BackgroundGenerator.draw(imageWidth, imageHeight, graphics, leftPos, topPos);
         // Like AEBaseScreen: the toolbar tab is drawn over the frame's left edge.
         toolbar.drawBackgroundLayer(graphics, new Rect2i(leftPos, topPos, imageWidth, imageHeight),
@@ -599,7 +607,7 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
     }
 
     @Override
-    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int text = SecurityGui.color(style, PaletteColor.DEFAULT_TEXT_COLOR);
         int secondary = SecurityGui.secondaryColor(style);
         SecurityGui.text(graphics, font, title, 8, 6, text);
@@ -639,14 +647,12 @@ public final class SecurityScreen extends AbstractContainerScreen<SecurityMenu> 
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        toolbar.updateBeforeRender();
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         boolean open = popupOpen();
         // Under the popup nothing is hovered, so nothing highlights or shows a tooltip.
         int screenMouseX = open ? -1 : mouseX;
         int screenMouseY = open ? -1 : mouseY;
-        super.render(graphics, screenMouseX, screenMouseY, partialTick);
-        renderTooltip(graphics, screenMouseX, screenMouseY);
+        super.extractRenderState(graphics, screenMouseX, screenMouseY, partialTick);
         if (open) {
             popup.render(graphics, width, height, players.selection().name(), edits.pending(),
                     transferRequested ? edits.status() : null, mouseX, mouseY, partialTick);

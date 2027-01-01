@@ -6,7 +6,7 @@ import guideme.GuidesCommon;
 import guideme.PageAnchor;
 import guideme.indices.ItemIndex;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -23,13 +23,13 @@ public final class GuidePreview {
     public static void tick(ClientTickEvent.Post event) {
         if (opened || !Boolean.getBoolean("ae2security.guidePreview")) return;
         var minecraft = Minecraft.getInstance();
-        // GuideME 21.1.1 needs the world's registries and recipes, including for
+        // GuideME needs the world's registries and recipes, including for
         // linked AE2 pages with 3D scenes. Never open it from the title screen.
         if (minecraft.player == null || minecraft.level == null || minecraft.screen != null
                 || minecraft.getOverlay() != null) return;
         opened = true;
 
-        var guide = Guides.getById(ResourceLocation.parse("ae2:guide"));
+        var guide = Guides.getById(Identifier.parse("ae2:guide"));
         var pageId = MESecurity.id("security_terminal.md");
         if (guide == null || !guide.pageExists(pageId)
                 || guide.getNavigationTree().getNodeById(pageId) == null

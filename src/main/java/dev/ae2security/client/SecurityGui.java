@@ -1,16 +1,16 @@
 package dev.ae2security.client;
 
-import appeng.client.gui.Icon;
+import appeng.util.Icon;
 import appeng.client.gui.style.Blitter;
 import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.style.WidgetStyle;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 
 /** Drawing helpers that build the Security screen from AE2's own textures, icons and palette. */
 final class SecurityGui {
@@ -26,7 +26,7 @@ final class SecurityGui {
      * so this is halfway between it and the text color, which also suits resource packs that change both.
      */
     static int secondaryColor(ScreenStyle style) {
-        return FastColor.ARGB32.lerp(0.5f, color(style, PaletteColor.DEFAULT_TEXT_COLOR),
+        return ARGB.srgbLerp(0.5f, color(style, PaletteColor.DEFAULT_TEXT_COLOR),
                 color(style, PaletteColor.MUTED_TEXT_COLOR));
     }
 
@@ -41,7 +41,7 @@ final class SecurityGui {
      * Stretches an AE2 texture region to any size, keeping its edges: the corners are copied,
      * the edges and center stretched. Edges must be uniform along their length.
      */
-    static void nineSlice(GuiGraphics graphics, Blitter source, int left, int top, int right, int bottom,
+    static void nineSlice(GuiGraphicsExtractor graphics, Blitter source, int left, int top, int right, int bottom,
             int x, int y, int width, int height) {
         int sx = source.getSrcX();
         int sy = source.getSrcY();
@@ -67,27 +67,27 @@ final class SecurityGui {
     }
 
     /** AE2's inset well (the CPU list track): a white frame with a shaded top edge. */
-    static void well(GuiGraphics graphics, ScreenStyle style, int x, int y, int width, int height) {
+    static void well(GuiGraphicsExtractor graphics, ScreenStyle style, int x, int y, int width, int height) {
         nineSlice(graphics, style.getImage("well"), 1, 3, 1, 1, x, y, width, height);
     }
 
     /** An 18px AE2 slot with an icon in it, faded when the icon stands for something not granted. */
-    static void iconSlot(GuiGraphics graphics, Icon icon, int x, int y, float iconOpacity) {
-        Icon.SLOT_BACKGROUND.getBlitter().dest(x, y).blit(graphics);
-        icon.getBlitter().opacity(iconOpacity).dest(x + 1, y + 1).blit(graphics);
+    static void iconSlot(GuiGraphicsExtractor graphics, Icon icon, int x, int y, float iconOpacity) {
+        Blitter.icon(Icon.SLOT_BACKGROUND).dest(x, y).blit(graphics);
+        Blitter.icon(icon).opacity(iconOpacity).dest(x + 1, y + 1).blit(graphics);
     }
 
     /** An AE2 icon recolored to a palette color, so a white toolbar glyph can sit inline with text. */
-    static void tintedIcon(GuiGraphics graphics, Icon icon, int x, int y, int argb) {
-        icon.getBlitter().colorRgb(argb & 0xFFFFFF).dest(x, y).blit(graphics);
+    static void tintedIcon(GuiGraphicsExtractor graphics, Icon icon, int x, int y, int argb) {
+        Blitter.icon(icon).colorRgb(argb & 0xFFFFFF).dest(x, y).blit(graphics);
     }
 
     /** The body of a list row or tab, outlined while hovered so that never reads as a selection. */
-    static void row(GuiGraphics graphics, ScreenStyle style, AbstractWidget widget, boolean selected) {
+    static void row(GuiGraphicsExtractor graphics, ScreenStyle style, AbstractWidget widget, boolean selected) {
         nineSlice(graphics, style.getImage(selected ? "rowSelected" : "row"), 1, 1, 1, 2,
                 widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
         if (!selected && widget.active && widget.isHoveredOrFocused()) {
-            graphics.renderOutline(widget.getX() + 1, widget.getY() + 1, widget.getWidth() - 2, widget.getHeight() - 3,
+            graphics.outline(widget.getX() + 1, widget.getY() + 1, widget.getWidth() - 2, widget.getHeight() - 3,
                     color(style, PaletteColor.SELECTION_COLOR));
         }
     }
@@ -97,7 +97,7 @@ final class SecurityGui {
      * an open lock once disconnected (a verified detached network is public), and AE2's red
      * "invalid" sign for a conflict. A protected network, the normal state, shows nothing.
      */
-    static void networkWarning(GuiGraphics graphics, ScreenStyle style, Font font, String status, int right, int y) {
+    static void networkWarning(GuiGraphicsExtractor graphics, ScreenStyle style, Font font, String status, int right, int y) {
         if (status.equals("protected")) return;
         var label = Component.translatable("screen.ae2security." + status);
         int argb = color(style, PaletteColor.ERROR);
@@ -106,25 +106,25 @@ final class SecurityGui {
         if (status.equals("disconnected")) {
             tintedIcon(graphics, Icon.UNLOCKED, textX - 15, y - 4, argb);
         } else {
-            Icon.INVALID.getBlitter().dest(textX - 17, y - 4).blit(graphics);
+            Blitter.icon(Icon.INVALID).dest(textX - 17, y - 4).blit(graphics);
         }
     }
 
     /** Text without a drop shadow, like every AE2 label. */
-    static void text(GuiGraphics graphics, Font font, Component text, int x, int y, int argb) {
-        graphics.drawString(font, text, x, y, argb, false);
+    static void text(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int argb) {
+        graphics.text(font, text, x, y, argb, false);
     }
 
-    static void text(GuiGraphics graphics, Font font, String text, int x, int y, int argb) {
-        graphics.drawString(font, text, x, y, argb, false);
+    static void text(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int argb) {
+        graphics.text(font, text, x, y, argb, false);
     }
 
-    static void centeredText(GuiGraphics graphics, Font font, Component text, int centerX, int y, int argb) {
-        graphics.drawString(font, text, centerX - font.width(text) / 2, y, argb, false);
+    static void centeredText(GuiGraphicsExtractor graphics, Font font, Component text, int centerX, int y, int argb) {
+        graphics.text(font, text, centerX - font.width(text) / 2, y, argb, false);
     }
 
     /** A short message centered in a box, such as the empty player list. */
-    static void centeredIn(GuiGraphics graphics, ScreenStyle style, Font font, Rect2i box, Component message) {
+    static void centeredIn(GuiGraphicsExtractor graphics, ScreenStyle style, Font font, Rect2i box, Component message) {
         int centerX = box.getX() + box.getWidth() / 2;
         int height = font.split(message, box.getWidth() - 8).size() * font.lineHeight;
         int y = box.getY() + (box.getHeight() - height) / 2;
@@ -133,10 +133,10 @@ final class SecurityGui {
     }
 
     /** Word-wrapped, centered lines; returns the y below the last line. */
-    static int wrappedCentered(GuiGraphics graphics, Font font, Component text, int centerX, int y, int width,
+    static int wrappedCentered(GuiGraphicsExtractor graphics, Font font, Component text, int centerX, int y, int width,
             int argb) {
         for (var line : font.split(text, width)) {
-            graphics.drawString(font, line, centerX - font.width(line) / 2, y, argb, false);
+            graphics.text(font, line, centerX - font.width(line) / 2, y, argb, false);
             y += font.lineHeight;
         }
         return y;

@@ -96,7 +96,7 @@ public final class SecurityAlarm {
 
     /** @param grid the network whose emitters react, or null when the terminal is not on one */
     private static void raise(ServerPlayer actor, IGrid grid, UUID terminalId, Permission permission) {
-        var server = actor.server;
+        var server = actor.level().getServer();
         if (!server.isSameThread()) {
             server.execute(() -> raise(actor, grid, terminalId, permission));
             return;
@@ -112,7 +112,7 @@ public final class SecurityAlarm {
             }
         }
         if (!stranger) return;
-        var name = actor.getGameProfile().getName();
+        var name = actor.getGameProfile().name();
         data.recordDenial(terminalId, actor.getUUID(), name, permission, System.currentTimeMillis());
         if (!due(terminalId, actor.getUUID(), tick)) return;
 

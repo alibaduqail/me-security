@@ -5,10 +5,7 @@ import java.util.UUID;
 
 import appeng.api.parts.IPartHost;
 import appeng.api.parts.IPartItem;
-import appeng.api.parts.IPartModel;
-import appeng.parts.PartModel;
 import appeng.parts.reporting.AbstractDisplayPart;
-import dev.ae2security.MESecurity;
 import dev.ae2security.menu.SecurityMenu;
 import dev.ae2security.security.ISecurityGrid;
 import dev.ae2security.security.Permission;
@@ -18,13 +15,12 @@ import dev.ae2security.security.SecurityPolicy;
 import dev.ae2security.security.SecuritySavedData;
 import dev.ae2security.security.TerminalIdentity;
 import dev.ae2security.security.TerminalLocation;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
@@ -35,18 +31,14 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 /** A channel-using AE2 terminal part whose policy identity stays on the part, never its dropped item. */
 public final class SecurityTerminalPart extends AbstractDisplayPart implements MenuProvider {
     private static final String TERMINAL_TAG = "ae2security:terminal";
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
-
-    public static final net.minecraft.resources.ResourceLocation MODEL_OFF = MESecurity.id("part/security_terminal_off");
-    public static final net.minecraft.resources.ResourceLocation MODEL_ON = MESecurity.id("part/security_terminal_on");
-    private static final IPartModel MODELS_OFF = new PartModel(MODEL_BASE, MODEL_OFF, MODEL_STATUS_OFF);
-    private static final IPartModel MODELS_ON = new PartModel(MODEL_BASE, MODEL_ON, MODEL_STATUS_ON);
-    private static final IPartModel MODELS_HAS_CHANNEL = new PartModel(MODEL_BASE, MODEL_ON, MODEL_STATUS_HAS_CHANNEL);
 
     private UUID terminalId = UUID.randomUUID();
     private boolean awaitingInitialOwner = true;
@@ -85,14 +77,14 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
             getHost().markForSave();
             LOGGER.warn("ME Security Terminal {} at {} in {} was placed without an owning player, so it protects "
                     + "nothing and its identity was retired.", terminalId, getBlockEntity().getBlockPos(),
-                    level.dimension().location());
+                    level.dimension().identifier());
             return;
         }
         data.create(terminalId, ownerId);
         data.setLocation(terminalId, location());
         policyCreatedTick = level.getServer().getTickCount();
         var owner = level.getServer().getPlayerList().getPlayer(ownerId);
-        if (owner != null) data.rememberPlayer(ownerId, owner.getGameProfile().getName());
+        if (owner != null) data.rememberPlayer(ownerId, owner.getGameProfile().name());
         awaitingInitialOwner = false;
         getHost().markForSave();
     }
@@ -107,7 +99,7 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
         if (data.policy(terminalId) != null || data.retired(terminalId)) return;
 
         var position = getBlockEntity().getBlockPos();
-        var dimension = level.dimension().location();
+        var dimension = level.dimension().identifier();
         var node = getGridNode();
         var ownerId = node == null ? null : node.getOwningPlayerProfileId();
         if (ownerId == null) {
@@ -118,7 +110,7 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
         data.create(terminalId, ownerId);
         data.setLocation(terminalId, location());
         var owner = level.getServer().getPlayerList().getPlayer(ownerId);
-        if (owner != null) data.rememberPlayer(ownerId, owner.getGameProfile().getName());
+        if (owner != null) data.rememberPlayer(ownerId, owner.getGameProfile().name());
         LOGGER.warn("ME Security Terminal {} at {} in {} had no saved policy, so one was recreated for the player "
                 + "who placed it ({}). Trusted players and permissions were not recovered, and an ownership "
                 + "transfer made before the policy was lost has reverted to that placer.",
@@ -126,7 +118,7 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
     }
 
     private TerminalLocation location() {
-        return new TerminalLocation(getLevel().dimension().location().toString(), getBlockEntity().getBlockPos(), getSide());
+        return new TerminalLocation(getLevel().dimension().identifier().toString(), getBlockEntity().getBlockPos(), getSide());
     }
 
     /**
@@ -202,7 +194,7 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
 
     /** What is at a location right now. Never loads a chunk or creates a block entity. */
     private static Probe probe(MinecraftServer server, TerminalLocation location) {
-        var dimension = ResourceLocation.tryParse(location.dimension());
+        var dimension = Identifier.tryParse(location.dimension());
         var level = dimension == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, dimension));
         if (level == null) return Probe.NONE;
         var pos = location.pos();
@@ -240,11 +232,11 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
     public boolean onUseWithoutItem(Player player, Vec3 hitPos) {
         if (super.onUseWithoutItem(player, hitPos)) return true;
         if (player instanceof ServerPlayer serverPlayer) {
-            var security = SecuritySavedData.get(serverPlayer.server);
+            var security = SecuritySavedData.get(serverPlayer.level().getServer());
             var policy = security.policy(terminalId);
             if (policy == null) {
-                player.displayClientMessage(Component.translatable(security.retired(terminalId)
-                        ? "message.ae2security.retired" : "message.ae2security.unresolved"), true);
+                player.sendOverlayMessage(Component.translatable(security.retired(terminalId)
+                        ? "message.ae2security.retired" : "message.ae2security.unresolved"));
             } else if (policy.isOwner(player.getUUID())) {
                 serverPlayer.openMenu(this, data -> {
                     data.writeBlockPos(getBlockEntity().getBlockPos());
@@ -253,7 +245,7 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
             } else {
                 // Trusted players are told the same; only a stranger alerts the owner, but emitters may watch everyone.
                 SecurityAlarm.denied(this, player, Permission.VIEW);
-                player.displayClientMessage(Component.translatable("message.ae2security.owner_only"), true);
+                player.sendOverlayMessage(Component.translatable("message.ae2security.owner_only"));
             }
         }
         return true;
@@ -286,17 +278,17 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
     }
 
     @Override
-    public void writeToNBT(CompoundTag tag, HolderLookup.Provider registries) {
-        super.writeToNBT(tag, registries);
-        tag.putUUID(TERMINAL_TAG, terminalId);
+    public void writeToNBT(ValueOutput output) {
+        super.writeToNBT(output);
+        output.store(TERMINAL_TAG, UUIDUtil.CODEC, terminalId);
     }
 
     @Override
-    public void readFromNBT(CompoundTag tag, HolderLookup.Provider registries) {
+    public void readFromNBT(ValueInput input) {
         var previous = terminalId;
-        super.readFromNBT(tag, registries);
+        super.readFromNBT(input);
         awaitingInitialOwner = false;
-        if (tag.hasUUID(TERMINAL_TAG)) terminalId = tag.getUUID(TERMINAL_TAG);
+        terminalId = input.read(TERMINAL_TAG, UUIDUtil.CODEC).orElse(terminalId);
         // AE2 reloads a live part in place when its block entity is given new data, for example when a
         // copied region is pasted over an existing cable bus. The adopted identity is checked once the
         // load has finished, as addToWorld checks a part that arrives with saved data.
@@ -306,15 +298,10 @@ public final class SecurityTerminalPart extends AbstractDisplayPart implements M
             data.markOutOfWorld(previous, here);
             data.markInWorld(terminalId, here);
             var adopted = terminalId;
-            level.getServer().tell(new TickTask(level.getServer().getTickCount(), () -> {
+            level.getServer().schedule(new TickTask(level.getServer().getTickCount(), () -> {
                 if (inWorld && adopted.equals(terminalId)) reconcileLocation(level);
             }));
         }
-    }
-
-    @Override
-    public IPartModel getStaticModels() {
-        return selectModel(MODELS_OFF, MODELS_ON, MODELS_HAS_CHANNEL);
     }
 
     @Override

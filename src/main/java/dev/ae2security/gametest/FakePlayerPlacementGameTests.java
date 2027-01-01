@@ -8,7 +8,6 @@ import appeng.core.definitions.AEParts;
 import com.mojang.authlib.GameProfile;
 import dev.ae2security.MESecurity;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
@@ -19,18 +18,14 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Machines must not become Security Terminal owners through normal item use. */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class FakePlayerPlacementGameTests {
     private static final BlockPos CENTER = new BlockPos(2, 2, 2);
 
     private FakePlayerPlacementGameTests() {}
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void fakePlayerCannotPlaceTerminalButPlayerCan(GameTestHelper helper) {
         var level = helper.getLevel();
         var pos = helper.absolutePos(CENTER);

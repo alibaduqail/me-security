@@ -1,13 +1,13 @@
 package dev.ae2security.client;
 
-import appeng.client.gui.Icon;
+import appeng.util.Icon;
 import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.ScreenStyle;
 import dev.ae2security.network.PolicyEditResult;
 import dev.ae2security.network.PolicySnapshot;
 import dev.ae2security.security.Permission;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 
@@ -56,7 +56,7 @@ final class AccessPanel {
      * @param editStatus the last edit result, or null
      * @param statusOwnedByPopup whether the transfer popup is open and shows the status itself
      */
-    void draw(GuiGraphics graphics, PolicySnapshot.PlayerEntry selected, boolean hasRows,
+    void draw(GuiGraphicsExtractor graphics, PolicySnapshot.PlayerEntry selected, boolean hasRows,
             PolicyEditResult.Result editStatus, boolean statusOwnedByPopup) {
         int text = SecurityGui.color(style, PaletteColor.DEFAULT_TEXT_COLOR);
         int x = box.getX();
@@ -80,7 +80,7 @@ final class AccessPanel {
             int error = SecurityGui.color(style, PaletteColor.ERROR);
             var lines = font.split(Component.translatable(failure), width);
             for (int i = 0; i < Math.min(2, lines.size()); i++) {
-                graphics.drawString(font, lines.get(i), x, statusY() + i * font.lineHeight, error, false);
+                graphics.text(font, lines.get(i), x, statusY() + i * font.lineHeight, error, false);
             }
         }
     }

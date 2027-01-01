@@ -3,19 +3,15 @@ package dev.ae2security.part;
 import appeng.api.config.RedstoneMode;
 import appeng.api.config.Settings;
 import appeng.api.parts.IPartItem;
-import appeng.api.parts.IPartModel;
 import appeng.menu.MenuOpener;
 import appeng.menu.locator.MenuLocators;
-import appeng.parts.PartModel;
 import appeng.parts.automation.AbstractLevelEmitterPart;
-import appeng.parts.automation.EnergyLevelEmitterPart;
 import dev.ae2security.MESecurity;
 import dev.ae2security.security.EmitterTrigger;
 import dev.ae2security.security.SecurityAlarm;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -24,17 +20,6 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SecurityEmitterPart extends AbstractLevelEmitterPart {
     private static final String TRIGGER_TAG = "ae2security:trigger";
-
-    public static final ResourceLocation MODEL_BASE_OFF = MESecurity.id("part/security_emitter_base_off");
-    public static final ResourceLocation MODEL_BASE_ON = MESecurity.id("part/security_emitter_base_on");
-    private static final IPartModel MODEL_OFF_OFF = new PartModel(MODEL_BASE_OFF, EnergyLevelEmitterPart.MODEL_STATUS_OFF);
-    private static final IPartModel MODEL_OFF_ON = new PartModel(MODEL_BASE_OFF, EnergyLevelEmitterPart.MODEL_STATUS_ON);
-    private static final IPartModel MODEL_OFF_HAS_CHANNEL =
-            new PartModel(MODEL_BASE_OFF, EnergyLevelEmitterPart.MODEL_STATUS_HAS_CHANNEL);
-    private static final IPartModel MODEL_ON_OFF = new PartModel(MODEL_BASE_ON, EnergyLevelEmitterPart.MODEL_STATUS_OFF);
-    private static final IPartModel MODEL_ON_ON = new PartModel(MODEL_BASE_ON, EnergyLevelEmitterPart.MODEL_STATUS_ON);
-    private static final IPartModel MODEL_ON_HAS_CHANNEL =
-            new PartModel(MODEL_BASE_ON, EnergyLevelEmitterPart.MODEL_STATUS_HAS_CHANNEL);
 
     private EmitterTrigger trigger = EmitterTrigger.DEFAULT;
 
@@ -86,22 +71,14 @@ public final class SecurityEmitterPart extends AbstractLevelEmitterPart {
     }
 
     @Override
-    public void readFromNBT(CompoundTag data, HolderLookup.Provider registries) {
-        super.readFromNBT(data, registries);
-        trigger = EmitterTrigger.byId(data.getString(TRIGGER_TAG));
+    public void readFromNBT(ValueInput input) {
+        super.readFromNBT(input);
+        trigger = EmitterTrigger.byId(input.getStringOr(TRIGGER_TAG, ""));
     }
 
     @Override
-    public void writeToNBT(CompoundTag data, HolderLookup.Provider registries) {
-        super.writeToNBT(data, registries);
-        if (trigger != EmitterTrigger.DEFAULT) data.putString(TRIGGER_TAG, trigger.id());
-    }
-
-    @Override
-    public IPartModel getStaticModels() {
-        boolean on = isLevelEmitterOn();
-        if (isActive() && isPowered()) return on ? MODEL_ON_HAS_CHANNEL : MODEL_OFF_HAS_CHANNEL;
-        if (isPowered()) return on ? MODEL_ON_ON : MODEL_OFF_ON;
-        return on ? MODEL_ON_OFF : MODEL_OFF_OFF;
+    public void writeToNBT(ValueOutput output) {
+        super.writeToNBT(output);
+        if (trigger != EmitterTrigger.DEFAULT) output.putString(TRIGGER_TAG, trigger.id());
     }
 }

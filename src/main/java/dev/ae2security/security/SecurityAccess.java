@@ -19,7 +19,7 @@ import appeng.menu.me.items.PatternEncodingTermMenu;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -30,7 +30,9 @@ public final class SecurityAccess {
     private static final Map<Player, Map<String, Long>> LAST_NOTICE = Collections.synchronizedMap(new WeakHashMap<>());
     private static final int MAX_NOTICE_KEYS = 32;
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
-    static final int BYPASS_PERMISSION_LEVEL = 2;
+    /** What used to be permission level 2. */
+    static final net.minecraft.server.permissions.Permission BYPASS_PERMISSION =
+            net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER;
     /** Operators who switched on /mesecurity bypass. In memory only: cleared on logout and server stop. */
     private static final Set<UUID> ADMIN_BYPASS = ConcurrentHashMap.newKeySet();
     private SecurityAccess() {}
@@ -39,10 +41,10 @@ public final class SecurityAccess {
     public static boolean bypassing(Player player) {
         if (ADMIN_BYPASS.isEmpty() || !ADMIN_BYPASS.contains(player.getUUID())) return false;
         // An operator who was de-opped while the bypass was on must not keep it.
-        if (player instanceof ServerPlayer serverPlayer && serverPlayer.hasPermissions(BYPASS_PERMISSION_LEVEL)) return true;
+        if (player instanceof ServerPlayer serverPlayer && serverPlayer.permissions().hasPermission(BYPASS_PERMISSION)) return true;
         if (ADMIN_BYPASS.remove(player.getUUID())) {
-            LOGGER.info("ME Security admin bypass ended for {} ({}): no longer permission level {}",
-                    player.getGameProfile().getName(), player.getUUID(), BYPASS_PERMISSION_LEVEL);
+            LOGGER.info("ME Security admin bypass ended for {} ({}): no longer an operator",
+                    player.getGameProfile().name(), player.getUUID());
         }
         return false;
     }
@@ -196,7 +198,7 @@ public final class SecurityAccess {
         if (decision == AccessDecision.DENIED) {
             Component message = required(Permission.EXTRACT);
             if (terminal != null && player instanceof ServerPlayer serverPlayer) {
-                long available = SecuritySavedData.get(serverPlayer.server).craftedAmount(terminal, player.getUUID(), key);
+                long available = SecuritySavedData.get(serverPlayer.level().getServer()).craftedAmount(terminal, player.getUUID(), key);
                 if (check(grid, player, Permission.COLLECT, false) == AccessDecision.ALLOW) {
                     if (available > 0) return Math.min(amount, available);
                     message = Component.translatable("message.ae2security.nothing_to_collect");
@@ -218,11 +220,11 @@ public final class SecurityAccess {
         if (terminal != null && source.player().orElse(null) instanceof ServerPlayer player) {
             // Also spend allowances when Extract is enabled, so revoking it cannot permit a second collection.
             // Ingredients pulled by the player's own later job spend them too: that product is no longer collectible.
-            SecuritySavedData.get(player.server).consumeCraftedOutput(terminal, player.getUUID(), key, amount);
+            SecuritySavedData.get(player.level().getServer()).consumeCraftedOutput(terminal, player.getUUID(), key, amount);
         }
     }
 
-    public static boolean opening(Player player, Object host, ResourceLocation type) {
+    public static boolean opening(Player player, Object host, Identifier type) {
         if (player.level().isClientSide()) return true;
         if (!liveHost(player, host)) return false;
         var access = MenuAccess.of(type);
@@ -312,7 +314,7 @@ public final class SecurityAccess {
 
     public static void notice(Player player, Component message) {
         if (!(player instanceof ServerPlayer serverPlayer)) return;
-        long tick = serverPlayer.server.getTickCount();
+        long tick = serverPlayer.level().getServer().getTickCount();
         String key = message.getContents() instanceof TranslatableContents translatable
                 ? translatable.getKey() + Arrays.toString(translatable.getArgs())
                 : message.getString();
@@ -326,6 +328,6 @@ public final class SecurityAccess {
                 perMessage.put(key, tick);
             }
         }
-        if (show) player.displayClientMessage(message, true);
+        if (show) player.sendOverlayMessage(message);
     }
 }

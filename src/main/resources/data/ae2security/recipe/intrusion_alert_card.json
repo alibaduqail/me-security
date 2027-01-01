@@ -2,8 +2,8 @@
   "type":"minecraft:crafting_shaped",
   "category":"misc",
   "key":{
-    "a":{"item":"ae2:wireless_receiver"},
-    "b":{"item":"ae2:advanced_card"}
+    "a":"ae2:wireless_receiver",
+    "b":"ae2:advanced_card"
   },
   "pattern":["ab"],
   "result":{"id":"ae2security:intrusion_alert_card","count":1}

@@ -48,14 +48,13 @@ public final class SecurityTerminalTooltip {
 
         /** Returns null for missing or unknown data, so a mismatched server shows nothing instead of a wrong line. */
         public static Shown fromTag(CompoundTag tag) {
-            if (!tag.contains(STATUS)) return null;
             Status status;
             try {
-                status = Status.valueOf(tag.getString(STATUS).toUpperCase(Locale.ROOT));
+                status = Status.valueOf(tag.getStringOr(STATUS, "").toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException unknown) {
                 return null;
             }
-            return new Shown(status, tag.contains(OWNER) ? tag.getString(OWNER) : null, tag.getInt(ACCESS));
+            return new Shown(status, tag.getString(OWNER).orElse(null), tag.getIntOr(ACCESS, 0));
         }
     }
 
@@ -69,7 +68,7 @@ public final class SecurityTerminalTooltip {
 
     public static void provideServerData(Player player, SecurityTerminalPart terminal, CompoundTag data) {
         if (!(player instanceof ServerPlayer serverPlayer)) return;
-        var saved = SecuritySavedData.get(serverPlayer.server);
+        var saved = SecuritySavedData.get(serverPlayer.level().getServer());
         var policy = saved.policy(terminal.terminalId());
         var grid = grid(terminal);
         var decision = grid == null ? null
@@ -95,7 +94,7 @@ public final class SecurityTerminalTooltip {
     }
 
     private static void buildTooltip(SecurityTerminalPart terminal, TooltipContext context, TooltipBuilder tooltip) {
-        var tag = context.serverData().getCompound(TAG);
+        var tag = context.serverData().getCompoundOrEmpty(TAG);
         var shown = Shown.fromTag(tag);
         if (shown != null) lines(shown).forEach(tooltip::addLine);
     }

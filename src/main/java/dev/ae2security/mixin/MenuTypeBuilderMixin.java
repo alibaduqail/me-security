@@ -4,14 +4,14 @@ import appeng.menu.implementations.MenuTypeBuilder;
 import appeng.menu.locator.MenuHostLocator;
 import com.llamalad7.mixinextras.injector.wrapoperation.*;
 import dev.ae2security.security.SecurityAccess;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(value = MenuTypeBuilder.class, remap = false)
 public abstract class MenuTypeBuilderMixin {
-    @Shadow private ResourceLocation id;
+    @Shadow private Identifier id;
 
     @WrapOperation(method = "open", at = @At(value = "INVOKE",
             target = "Lappeng/menu/locator/MenuHostLocator;locate(Lnet/minecraft/world/entity/player/Player;Ljava/lang/Class;)Ljava/lang/Object;"))

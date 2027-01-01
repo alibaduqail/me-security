@@ -16,6 +16,7 @@ import dev.ae2security.MESecurity;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -64,15 +65,16 @@ public final class IntrusionAlerts {
 
     /** Shows the alert above the hotbar with a ping that only the recipient hears. */
     static void send(ServerPlayer recipient, Component alert) {
-        recipient.displayClientMessage(alert, true);
-        recipient.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.MASTER, 0.6F, 1.8F);
+        recipient.sendOverlayMessage(alert);
+        recipient.connection.send(new ClientboundSoundPacket(SoundEvents.NOTE_BLOCK_PLING, SoundSource.MASTER,
+                recipient.getX(), recipient.getY(), recipient.getZ(), 0.6F, 1.8F, recipient.getRandom().nextLong()));
     }
 
     /** Whether the player's inventory or offhand holds a carded terminal linked to one of these access points. */
     static boolean carriesCard(Player player, Set<GlobalPos> accessPoints) {
         var card = MESecurity.ALERT_CARD.get();
         var inventory = player.getInventory();
-        for (var stacks : List.of(inventory.items, inventory.offhand)) {
+        for (var stacks : List.of(inventory.getNonEquipmentItems(), List.of(player.getOffhandItem()))) {
             for (var stack : stacks) {
                 if (stack.getItem() instanceof WirelessTerminalItem terminal
                         && accessPoints.contains(terminal.getLinkedPosition(stack))

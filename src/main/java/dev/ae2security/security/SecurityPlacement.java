@@ -35,7 +35,7 @@ import dev.ae2security.MESecurity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.entity.player.Inventory;
@@ -111,8 +111,7 @@ public final class SecurityPlacement {
     /** Removing a side part re-exposes the center cable there, which is a new cable connection. */
     static boolean allowExposedSide(IPartHost host, Direction side, Player player) {
         var level = host.getBlockEntity().getLevel();
-        if (level == null || level.isClientSide() || !(host.getPart(null) instanceof ICablePart cable)
-                || host.isBlocked(side)) return true;
+        if (level == null || level.isClientSide() || !(host.getPart(null) instanceof ICablePart cable)) return true;
         var neighbor = newGridSet();
         collectNeighbor(level, host.getBlockEntity().getBlockPos(), side, cable.getCableColor(), neighbor);
         if (neighbor.isEmpty()) return true;
@@ -169,7 +168,7 @@ public final class SecurityPlacement {
         claimants.add(player.getUUID());
         if (placingSecurityTerminal) return NetworkClaim.builtMost(grids, claimants);
         if (terminalIds.size() != 1) return true;
-        var policy = SecuritySavedData.get(player.getServer()).policy(terminalIds.iterator().next());
+        var policy = SecuritySavedData.get(player.level().getServer()).policy(terminalIds.iterator().next());
         if (policy != null) claimants.add(policy.owner());
         for (var grid : grids) {
             if (grid.getService(ISecurityGrid.class).terminalIds().isEmpty()
@@ -198,9 +197,8 @@ public final class SecurityPlacement {
     /** Undo the client's prediction that the held stack shrank. */
     public static void resyncHand(Player actor, InteractionHand hand) {
         if (!(actor instanceof net.minecraft.server.level.ServerPlayer player)) return;
-        int slot = hand == InteractionHand.MAIN_HAND ? player.getInventory().selected : Inventory.SLOT_OFFHAND;
-        player.connection.send(new ClientboundContainerSetSlotPacket(ClientboundContainerSetSlotPacket.PLAYER_INVENTORY,
-                0, slot, player.getItemInHand(hand).copy()));
+        int slot = hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : Inventory.SLOT_OFFHAND;
+        player.connection.send(new ClientboundSetPlayerInventoryPacket(slot, player.getItemInHand(hand).copy()));
     }
 
     private static boolean allowBuild(Set<IGrid> grids, Player player) {
@@ -225,7 +223,7 @@ public final class SecurityPlacement {
     private static void collectCableNeighbors(Level level, BlockPos position, IPartHost host,
             AEColor color, Set<IGrid> grids) {
         for (var direction : Direction.values()) {
-            if (host == null || host.getPart(direction) == null && !host.isBlocked(direction)) {
+            if (host == null || host.getPart(direction) == null) {
                 collectNeighbor(level, position, direction, color, grids);
             }
         }
@@ -324,7 +322,7 @@ public final class SecurityPlacement {
     // ponytail: cap one preview at 8192 probes; larger pylon lines need incremental validation.
     private static final int MAX_PREVIEW_PROBES = 8192;
 
-    /** Read-only version of AE2 19.2.17's MBCalculator bounds/structure/exposed-face rules. */
+    /** Read-only version of AE2's MBCalculator bounds/structure/exposed-face rules. */
     private static void previewMultiblock(Level level, BlockPos seed, BlockPos changed, BlockEntity next,
             BlockEntity member, SecurityHardware.Networks networks, Set<PreviewBounds> previews) {
         var min = seed.mutable();

@@ -16,11 +16,11 @@ import dev.ae2security.network.PlayerFilter;
 import dev.ae2security.network.PlayerSearchRequest;
 import dev.ae2security.network.PlayerSearchResult;
 import dev.ae2security.network.PolicySnapshot;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import org.junit.jupiter.api.Test;
 
 class PlayerDirectorySearchTest {
+    private static final String FILE = "test.dat";
     private static PlayerSearchResult search(PlayerDirectorySearch index, int menu, int sequence, SecurityPolicy policy,
             String query, int page) {
         return index.search(new PlayerSearchRequest(menu, sequence, query, page, PlayerFilter.ALL), policy, Set.of());
@@ -159,8 +159,7 @@ class PlayerDirectorySearchTest {
         var unknown = new UUID(3, 2);
         var policy = SecurityPolicy.create(owner).trust(owner, unknown, Permission.ALL);
         for (int i = 0; i < 12; i++) data.rememberPlayer(new UUID(4, i), "Player" + i);
-        var restored = SecuritySavedData.load(data.save(new CompoundTag(), RegistryAccess.EMPTY),
-                RegistryAccess.EMPTY);
+        var restored = SecuritySavedData.load(data.save(NbtOps.INSTANCE), NbtOps.INSTANCE, FILE);
         var page = search(restored, 1, 1, policy, "", 0);
         assertEquals(13, page.total());
         assertEquals(unknown, page.players().getFirst().id());

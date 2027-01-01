@@ -15,34 +15,34 @@ config="ae2security.mixins.json"
 [[dependencies.ae2security]]
 modId="minecraft"
 type="required"
-versionRange="[1.21.1]"
+versionRange="[26.1.2]"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.ae2security]]
 modId="neoforge"
 type="required"
-versionRange="[21.1.250,)"
+versionRange="[26.1.2.126,)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.ae2security]]
 modId="ae2"
 type="required"
-versionRange="[19.2.20]"
+versionRange="[26.1.16-beta]"
 ordering="AFTER"
 side="BOTH"
 
 [[dependencies.ae2security]]
 modId="guideme"
 type="required"
-versionRange="[21.1.1,)"
+versionRange="[26.1.17-beta,)"
 ordering="AFTER"
 side="BOTH"
 
 [[dependencies.ae2security]]
 modId="ae2wtlib"
 type="optional"
-versionRange="[19.5.1,19.7)"
+versionRange="[26.1.4-beta]"
 ordering="AFTER"
 side="BOTH"

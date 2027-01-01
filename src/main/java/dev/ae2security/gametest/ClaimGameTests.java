@@ -12,10 +12,10 @@ import dev.ae2security.security.SecurityAccess;
 import dev.ae2security.security.SecuritySavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -23,12 +23,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Only whoever built most of a network may secure it, or bridge their protected grid into it. */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class ClaimGameTests {
     private static final BlockPos CENTER = new BlockPos(2, 2, 2);
 
@@ -76,7 +72,7 @@ public final class ClaimGameTests {
         return PartHelper.getPart(level, pos, Direction.UP) != null;
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void strangerCannotSecureSomeoneElsesNetwork(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -96,7 +92,7 @@ public final class ClaimGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void ownerlessNetworkCanBeSecuredByAnyone(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -110,7 +106,7 @@ public final class ClaimGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void addingCablesDoesNotLetAStrangerTakeOverABase(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -134,7 +130,7 @@ public final class ClaimGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void whoeverBuiltMoreDevicesSecuresASharedNetwork(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -159,7 +155,7 @@ public final class ClaimGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void anOperatorBypassingChecksCanSecureAnyNetwork(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -169,7 +165,7 @@ public final class ClaimGameTests {
         drive(level, center.east(), builder);
         helper.runAfterDelay(20, () -> {
             var players = level.getServer().getPlayerList();
-            players.getOps().add(new ServerOpListEntry(operator.getGameProfile(), 2, false));
+            players.getOps().add(new ServerOpListEntry(operator.nameAndId(), LevelBasedPermissionSet.GAMEMASTER, false));
             try {
                 helper.assertValueEqual(InteractionResult.FAIL, use(level, operator, terminalStack(), center, Direction.UP),
                         "an operator who is not bypassing follows the same rule");
@@ -179,7 +175,7 @@ public final class ClaimGameTests {
                                 && hasTerminal(level, center), "the bypass covers this check like every other one");
             } finally {
                 if (SecurityAccess.bypassing(operator)) bypass(level, operator);
-                players.getOps().remove(operator.getGameProfile());
+                players.getOps().remove(operator.nameAndId());
             }
             helper.succeed();
         });
@@ -190,7 +186,7 @@ public final class ClaimGameTests {
                 operator.createCommandSourceStack().withSuppressedOutput(), "mesecurity bypass");
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void cableCannotBridgeOwnTerminalIntoForeignNetwork(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -214,7 +210,7 @@ public final class ClaimGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void aBuilderCanConnectWhatTheOwnerBuilt(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);

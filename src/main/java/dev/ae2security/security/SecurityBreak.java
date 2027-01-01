@@ -72,7 +72,7 @@ public final class SecurityBreak {
     }
 
     private static boolean isTerminalOwner(SecurityTerminalPart terminal, Player player) {
-        var server = player.getServer();
+        var server = player.level().getServer();
         if (server == null) return false;
         var policy = SecuritySavedData.get(server).policy(terminal.terminalId());
         return policy != null && policy.isOwner(player.getUUID());
@@ -80,7 +80,7 @@ public final class SecurityBreak {
 
     /** A tombstoned identity protects nothing, so its leftover part is ordinary hardware. */
     private static boolean retired(SecurityTerminalPart terminal, Player player) {
-        var server = player.getServer();
+        var server = player.level().getServer();
         return server != null && SecuritySavedData.get(server).retired(terminal.terminalId());
     }
 

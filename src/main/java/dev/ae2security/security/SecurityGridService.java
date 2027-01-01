@@ -8,6 +8,7 @@ import appeng.me.InWorldGridNode;
 import dev.ae2security.mixin.InWorldGridNodeAccessor;
 import dev.ae2security.part.SecurityTerminalPart;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.Level;
 /** Tracks policy membership through AE2's existing per-node save and grid migration callbacks. */
 public final class SecurityGridService implements ISecurityGrid, IGridServiceProvider {
     private static final String TAG = "ae2security:terminals";
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     private final IGrid grid;
     private final Map<IGridNode, Set<UUID>> nodes = new IdentityHashMap<>();
     /**
@@ -59,7 +61,9 @@ public final class SecurityGridService implements ISecurityGrid, IGridServicePro
         server = node.getLevel().getServer();
         var ids = new HashSet<UUID>();
         if (savedData != null) {
-            for (var entry : savedData.getList(TAG, Tag.TAG_INT_ARRAY)) ids.add(NbtUtils.loadUUID(entry));
+            savedData.getListOrEmpty(TAG).forEach(entry -> UUIDUtil.CODEC.parse(NbtOps.INSTANCE, entry)
+                    .resultOrPartial(error -> LOGGER.warn("Ignoring an unreadable terminal id saved on a network node: {}", error))
+                    .ifPresent(ids::add));
             if (!disowned.isEmpty()) ids.removeAll(disowned);
         }
         boolean terminalNode = false;
@@ -118,7 +122,7 @@ public final class SecurityGridService implements ISecurityGrid, IGridServicePro
         ids.addAll(connectedTerminals());
         if (server != null) ids.removeIf(SecuritySavedData.get(server)::retired);
         var list = new ListTag();
-        ids.stream().sorted().forEach(id -> list.add(NbtUtils.createUUID(id)));
+        ids.stream().sorted().forEach(id -> list.add(new IntArrayTag(UUIDUtil.uuidToIntArray(id))));
         tag.put(TAG, list);
     }
 
@@ -151,7 +155,7 @@ public final class SecurityGridService implements ISecurityGrid, IGridServicePro
         }
         var built = new HashSet<SecuritySavedData.ChunkKey>();
         for (var entry : perLevel.entrySet()) {
-            var dimension = entry.getKey().dimension().location().toString();
+            var dimension = entry.getKey().dimension().identifier().toString();
             for (var chunk = entry.getValue().iterator(); chunk.hasNext();) {
                 long key = chunk.nextLong();
                 built.add(new SecuritySavedData.ChunkKey(dimension, (int) (key >> 32), (int) key));

@@ -9,29 +9,34 @@ import appeng.blockentity.storage.MEChestBlockEntity;
 import appeng.blockentity.storage.IOPortBlockEntity;
 import appeng.blockentity.spatial.SpatialIOPortBlockEntity;
 import net.minecraft.core.Direction;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
-/** Guards the original exposed slot mapping, even when another mod caches a public handler. */
-public final class ProtectedCellHandler implements IItemHandler {
+/**
+ * Guards the original exposed slot mapping, even when another mod caches a public handler. AE2's own handler can
+ * also set a slot directly (IndexModifier); this one does not offer that.
+ */
+public final class ProtectedCellHandler implements ResourceHandler<ItemResource> {
     private final AEBaseInvBlockEntity host;
-    private final IItemHandler delegate;
+    private final ResourceHandler<ItemResource> delegate;
     private final IntPredicate cellSlot;
     /** Server tick of the cached answer, or -1 when there is none. */
     private long cachedTick = -1;
     private boolean cachedAllowed;
 
-    public ProtectedCellHandler(AEBaseInvBlockEntity host, IItemHandler delegate, IntPredicate cellSlot) {
+    public ProtectedCellHandler(AEBaseInvBlockEntity host, ResourceHandler<ItemResource> delegate, IntPredicate cellSlot) {
         this.host = host;
         this.delegate = delegate;
         this.cellSlot = cellSlot;
     }
 
     public AEBaseInvBlockEntity host() { return host; }
-    public IItemHandler delegate() { return delegate; }
+    public ResourceHandler<ItemResource> delegate() { return delegate; }
     public IntPredicate cellSlot() { return cellSlot; }
 
-    public static IItemHandler wrap(AEBaseInvBlockEntity host, Direction side, IItemHandler handler) {
+    public static ResourceHandler<ItemResource> wrap(AEBaseInvBlockEntity host, Direction side,
+            ResourceHandler<ItemResource> handler) {
         // Add-on hosts are wrapped only when they extend one of these AE2 classes and inherit its slot layout.
         if (handler == null || !SecurityHardware.gridHost(host)) return handler;
         if (host instanceof MEChestBlockEntity chest) {
@@ -66,14 +71,19 @@ public final class ProtectedCellHandler implements IItemHandler {
         return cachedAllowed;
     }
 
-    @Override public int getSlots() { return delegate.getSlots(); }
-    @Override public ItemStack getStackInSlot(int slot) { return allowed(slot) ? delegate.getStackInSlot(slot) : ItemStack.EMPTY; }
-    @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-        return allowed(slot) ? delegate.insertItem(slot, stack, simulate) : stack;
+    // The inherited insert and extract without a slot go through these one slot at a time, so they are guarded as
+    // well. Handing them to the delegate would reach every slot at once.
+    @Override public int insert(int slot, ItemResource resource, int amount, TransactionContext transaction) {
+        return allowed(slot) ? delegate.insert(slot, resource, amount, transaction) : 0;
     }
-    @Override public ItemStack extractItem(int slot, int amount, boolean simulate) {
-        return allowed(slot) ? delegate.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
+    @Override public int extract(int slot, ItemResource resource, int amount, TransactionContext transaction) {
+        return allowed(slot) ? delegate.extract(slot, resource, amount, transaction) : 0;
     }
-    @Override public int getSlotLimit(int slot) { return delegate.getSlotLimit(slot); }
-    @Override public boolean isItemValid(int slot, ItemStack stack) { return allowed(slot) && delegate.isItemValid(slot, stack); }
+    @Override public int size() { return delegate.size(); }
+    @Override public ItemResource getResource(int slot) { return allowed(slot) ? delegate.getResource(slot) : ItemResource.EMPTY; }
+    @Override public long getAmountAsLong(int slot) { return allowed(slot) ? delegate.getAmountAsLong(slot) : 0; }
+    @Override public long getCapacityAsLong(int slot, ItemResource resource) {
+        return allowed(slot) ? delegate.getCapacityAsLong(slot, resource) : 0;
+    }
+    @Override public boolean isValid(int slot, ItemResource resource) { return allowed(slot) && delegate.isValid(slot, resource); }
 }

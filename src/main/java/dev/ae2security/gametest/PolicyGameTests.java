@@ -16,7 +16,7 @@ import dev.ae2security.security.Permission;
 import dev.ae2security.security.SecuritySavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -25,6 +25,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
@@ -32,19 +33,15 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Policy persistence, placement rollback and the owner's management menu, driven as the server sees them. */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class PolicyGameTests {
     private static final BlockPos TERMINAL_POS = BlockPos.ZERO;
     private static final String TERMINAL_TAG = "ae2security:terminal";
 
     private PolicyGameTests() {}
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void orphanedTerminalReturnsToItsPlacer(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(TERMINAL_POS);
@@ -90,7 +87,7 @@ public final class PolicyGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void obstructedPlacementLeavesNoGhostPolicy(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(TERMINAL_POS);
@@ -103,7 +100,7 @@ public final class PolicyGameTests {
         placeCable(level, position, owner);
         helper.runAfterDelay(20, () -> {
             var data = SecuritySavedData.get(level.getServer());
-            var obstruction = EntityType.ARMOR_STAND.create(level);
+            var obstruction = EntityType.ARMOR_STAND.create(level, EntitySpawnReason.COMMAND);
             obstruction.setNoGravity(true);
             obstruction.setPos(Vec3.atBottomCenterOf(position));
             level.addFreshEntity(obstruction);
@@ -150,7 +147,7 @@ public final class PolicyGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void editBudgetAbsorbsFloodsNotClicks(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(TERMINAL_POS);
@@ -181,7 +178,7 @@ public final class PolicyGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void transferNeedsTheTypedNameAndLocksOutThePreviousOwner(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(TERMINAL_POS);
@@ -230,7 +227,7 @@ public final class PolicyGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void trustAndRemoveApplyOnlyAtTheLiveRevision(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(TERMINAL_POS);
@@ -280,7 +277,7 @@ public final class PolicyGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void onlyThePresentOwnerCanEdit(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(TERMINAL_POS);
@@ -376,11 +373,11 @@ public final class PolicyGameTests {
     private static int replaceTerminalId(Tag tag, UUID id) {
         int replaced = 0;
         if (tag instanceof CompoundTag compound) {
-            if (compound.hasUUID(TERMINAL_TAG)) {
-                compound.putUUID(TERMINAL_TAG, id);
+            if (compound.read(TERMINAL_TAG, UUIDUtil.CODEC).isPresent()) {
+                compound.store(TERMINAL_TAG, UUIDUtil.CODEC, id);
                 replaced++;
             }
-            for (var key : compound.getAllKeys()) replaced += replaceTerminalId(compound.get(key), id);
+            for (var key : compound.keySet()) replaced += replaceTerminalId(compound.get(key), id);
         } else if (tag instanceof ListTag list) {
             for (var element : list) replaced += replaceTerminalId(element, id);
         }

@@ -2,12 +2,13 @@ package dev.ae2security.client;
 
 import java.util.function.Consumer;
 
-import appeng.client.gui.Icon;
+import appeng.client.gui.style.Blitter;
+import appeng.util.Icon;
 import appeng.client.gui.style.PaletteColor;
 import appeng.client.gui.style.ScreenStyle;
 import dev.ae2security.network.DenialLog;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
@@ -45,14 +46,14 @@ final class DenialRowButton extends Button {
     }
 
     @Override
-    protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         SecurityGui.row(graphics, style, this, false);
         int x = getX();
         int y = getY();
         int textY = y + (height - 9) / 2;
         var font = Minecraft.getInstance().font;
         int color = SecurityGui.color(style, PaletteColor.DEFAULT_TEXT_COLOR);
-        if (summary) Icon.INVALID.getBlitter().dest(x + 2, y + (height - 17) / 2).blit(graphics);
+        if (summary) Blitter.icon(Icon.INVALID).dest(x + 2, y + (height - 17) / 2).blit(graphics);
         else PlayerFaces.draw(graphics, entry.player(), x + 2, y + 1, 16);
         int right = x + width - 5;
         if (entry != null) {

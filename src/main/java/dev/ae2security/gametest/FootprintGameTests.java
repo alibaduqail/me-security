@@ -16,21 +16,16 @@ import dev.ae2security.security.Permission;
 import dev.ae2security.security.SecuritySavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Pins how a terminal's remembered chunk footprint follows its network: chunks the network has provably
  * left are forgotten so they stop holding split-off pieces, and chunks that cannot be checked are kept.
  */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class FootprintGameTests {
     private static final BlockPos ORIGIN = BlockPos.ZERO;
     /** High enough above the template that the run cannot touch another test's hardware. */
@@ -42,7 +37,7 @@ public final class FootprintGameTests {
      * A cable run into the next chunk is recorded, then removed. Once that chunk has stayed loaded without
      * the run, it is forgotten, and a piece split off later is released on the remaining footprint alone.
      */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 700)
+    @GameTest(timeoutTicks = 700)
     public static void removedRunIsForgottenAndLaterSplitReleases(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "FootprintRunOwner"));
@@ -50,11 +45,11 @@ public final class FootprintGameTests {
         var base = helper.absolutePos(ORIGIN);
         var top = base.above(RUN_HEIGHT);
         var far = top.east(16 - (base.getX() & 15));
-        var farChunk = new ChunkPos(far);
-        level.setChunkForced(farChunk.x, farChunk.z, true);
+        var farChunk = ChunkPos.containing(far);
+        level.setChunkForced(farChunk.x(), farChunk.z(), true);
         // Load the forced chunk's neighbours now so that it ticks entities without waiting on generation.
         for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) level.getChunk(farChunk.x + dx, farChunk.z + dz);
+            for (int dz = -1; dz <= 1; dz++) level.getChunk(farChunk.x() + dx, farChunk.z() + dz);
         }
         var placed = new ArrayList<BlockPos>();
         for (int y = 0; y <= RUN_HEIGHT; y++) placed.add(placeCable(level, base.above(y), owner));
@@ -63,7 +58,7 @@ public final class FootprintGameTests {
         helper.assertTrue(terminal != null, "security terminal part must be placeable on cable");
         var id = terminal.terminalId();
         var data = SecuritySavedData.get(level.getServer());
-        var home = key(level, new ChunkPos(base));
+        var home = key(level, ChunkPos.containing(base));
         var away = key(level, farChunk);
 
         helper.runAfterDelay(20, () -> {
@@ -96,7 +91,7 @@ public final class FootprintGameTests {
                             security(remote).check(guest, Permission.VIEW, false),
                             "the split is verified without the forgotten chunk");
                     for (int i = placed.size() - 1; i >= 0; i--) level.destroyBlock(placed.get(i), false);
-                    level.setChunkForced(farChunk.x, farChunk.z, false);
+                    level.setChunkForced(farChunk.x(), farChunk.z(), false);
                     helper.succeed();
                 });
             });
@@ -104,7 +99,7 @@ public final class FootprintGameTests {
     }
 
     /** A remembered chunk that is not loaded can never be checked, so it keeps a split piece protected. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 200)
+    @GameTest(timeoutTicks = 200)
     public static void unloadedRememberedChunkKeepsSplitProtected(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "FootprintUnloadedOwner"));
@@ -134,7 +129,7 @@ public final class FootprintGameTests {
     }
 
     /** A chunk in a dimension that no longer exists cannot hold a connection and must not block release. */
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void chunkInMissingDimensionIsForgotten(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "FootprintDimensionOwner"));
@@ -178,7 +173,7 @@ public final class FootprintGameTests {
     }
 
     private static SecuritySavedData.ChunkKey key(ServerLevel level, ChunkPos chunk) {
-        return new SecuritySavedData.ChunkKey(level.dimension().location().toString(), chunk.x, chunk.z);
+        return new SecuritySavedData.ChunkKey(level.dimension().identifier().toString(), chunk.x(), chunk.z());
     }
 
     /** A terminal on the bottom of a three-cable stack, as the split tests in GridServiceGameTests build it. */

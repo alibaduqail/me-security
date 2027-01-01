@@ -86,7 +86,7 @@ public final class SecurityMenu extends AbstractContainerMenu {
         if (viewer.level().isClientSide()) return true;
         var terminal = terminal();
         if (terminal == null) return false;
-        var policy = SecuritySavedData.get(viewer.getServer()).policy(terminal.terminalId());
+        var policy = SecuritySavedData.get(viewer.level().getServer()).policy(terminal.terminalId());
         return policy != null && policy.isOwner(viewer.getUUID());
     }
 
@@ -99,7 +99,7 @@ public final class SecurityMenu extends AbstractContainerMenu {
             serverPlayer.closeContainer();
             return;
         }
-        var data = SecuritySavedData.get(serverPlayer.server);
+        var data = SecuritySavedData.get(serverPlayer.level().getServer());
         var policy = data.policy(terminalId);
         var grid = SecurityAccess.grid(terminal());
         String status = grid == null ? "disconnected" : grid.getService(ISecurityGrid.class).terminalIds().size() > 1 ? "conflict" : "protected";
@@ -132,11 +132,11 @@ public final class SecurityMenu extends AbstractContainerMenu {
             return;
         }
         lastSearchAt = now;
-        var data = SecuritySavedData.get(serverPlayer.server);
+        var data = SecuritySavedData.get(serverPlayer.level().getServer());
         var policy = data.policy(terminalId);
         if (policy == null) return;
         var online = new HashSet<UUID>();
-        for (var present : serverPlayer.server.getPlayerList().getPlayers()) online.add(present.getUUID());
+        for (var present : serverPlayer.level().getServer().getPlayerList().getPlayers()) online.add(present.getUUID());
         PacketDistributor.sendToPlayer(serverPlayer, data.searchPlayers(request, policy, online));
     }
 
@@ -169,7 +169,7 @@ public final class SecurityMenu extends AbstractContainerMenu {
             serverPlayer.closeContainer();
             return;
         }
-        var data = SecuritySavedData.get(serverPlayer.server);
+        var data = SecuritySavedData.get(serverPlayer.level().getServer());
         var policy = data.policy(terminalId);
         boolean toggle = edit.action() == EditPolicy.Action.TOGGLE_PERMISSION;
         // A toggle is an ordered intent, not a replacement snapshot. Apply each click to
@@ -211,7 +211,7 @@ public final class SecurityMenu extends AbstractContainerMenu {
             return;
         }
         data.update(terminalId, updated);
-        SecurityAccess.policyChanged(serverPlayer.server, terminalId, policy, updated);
+        SecurityAccess.policyChanged(serverPlayer.level().getServer(), terminalId, policy, updated);
         acknowledge(serverPlayer, edit, PolicyEditResult.Result.APPLIED);
         if (!updated.isOwner(actor.getUUID())) {
             actor.sendSystemMessage(Component.translatable("message.ae2security.transferred", data.name(updated.owner())));

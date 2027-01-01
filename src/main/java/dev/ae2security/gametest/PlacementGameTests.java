@@ -21,7 +21,6 @@ import dev.ae2security.security.SecurityHardware;
 import dev.ae2security.security.SecuritySavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,12 +34,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Parts and tools that act on neighbouring hardware without joining its grid. */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class PlacementGameTests {
     private static final BlockPos CENTER = new BlockPos(2, 2, 2);
 
@@ -84,7 +79,7 @@ public final class PlacementGameTests {
         data.update(terminal.terminalId(), data.policy(terminal.terminalId()).trust(owner.getUUID(), player.getUUID(), mask));
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void storageBusAndPlaneFacingProtectedHardwareRequireBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -142,7 +137,7 @@ public final class PlacementGameTests {
         return strategy.tryPickup((amount, mode, multiplier) -> amount, (what, amount, mode) -> amount);
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void annihilationPlaneCannotDestroyProtectedHardware(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -172,7 +167,7 @@ public final class PlacementGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void cableAnchorDoesNotLockItsCableBus(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -225,7 +220,7 @@ public final class PlacementGameTests {
         return !event.isCanceled();
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void upgradeCardInstallRequiresBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -265,7 +260,7 @@ public final class PlacementGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void retiredTerminalIsOrdinaryHardware(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);
@@ -306,7 +301,7 @@ public final class PlacementGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void removingSidePartChecksNewCableConnection(GameTestHelper helper) {
         var level = helper.getLevel();
         var center = helper.absolutePos(CENTER);

@@ -8,7 +8,7 @@ import dev.ae2security.security.SecurityPlacement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class PatternProviderBlockMixin {
     @Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
     private void ae2security$facing(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<ItemInteractionResult> callback) {
+            InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> callback) {
         if (!InteractionUtil.canWrenchRotate(stack)) return;
         Direction old = state.getValue(PatternProviderBlock.PUSH_DIRECTION).getDirection();
         Direction face = hit.getDirection();
@@ -31,7 +31,7 @@ public abstract class PatternProviderBlockMixin {
                 : old == face ? PushDirection.ALL : old == null ? PushDirection.fromDirection(face.getOpposite())
                 : PushDirection.fromDirection(Platform.rotateAround(old, face));
         if (!SecurityPlacement.allowStateChange(level, pos, state.setValue(PatternProviderBlock.PUSH_DIRECTION, next), player)) {
-            callback.setReturnValue(ItemInteractionResult.FAIL);
+            callback.setReturnValue(InteractionResult.FAIL);
         }
     }
 }

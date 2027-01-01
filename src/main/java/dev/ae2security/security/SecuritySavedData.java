@@ -1,34 +1,49 @@
 package dev.ae2security.security;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
+import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.DynamicOps;
+import dev.ae2security.MESecurity;
 import dev.ae2security.network.PlayerSearchRequest;
 import dev.ae2security.network.PlayerSearchResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.SavedDataStorage;
+import net.neoforged.neoforge.common.IOUtilities;
 import org.slf4j.Logger;
 
 /** World-owned records. Tombstones distinguish deliberately removed terminals from missing data. */
 public final class SecuritySavedData extends SavedData {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final String NAME = "ae2security_policies";
-    private static final String FILE = "data/" + NAME + ".dat";
+    private static final Identifier ID = MESecurity.id("policies");
+    /** Inside the world's data folder, where the game keeps saved data that belongs to no single dimension. */
+    private static final String FILE = ID.getNamespace() + "/" + ID.getPath() + ".dat";
+    /** The same data as Minecraft 1.21.1 stored it. The game's world upgrade leaves this file where it is. */
+    private static final String LEGACY_FILE = "ae2security_policies.dat";
+    /** What the 1.21.1 file is called once its contents are in {@link #FILE}. */
+    private static final String MIGRATED_FILE = LEGACY_FILE + ".migrated";
     /** 4 added the Collect permission; older data grants it to every entry that has Craft. */
     static final int FORMAT = 4;
 
@@ -38,8 +53,8 @@ public final class SecuritySavedData extends SavedData {
      * therefore reported as an Error, which stops the server with the file intact.
      */
     public static final class CorruptDataError extends Error {
-        private CorruptDataError(String detail, Throwable cause) {
-            super("ME Security could not read its saved policies from " + FILE + " in the world folder: " + detail
+        private CorruptDataError(String file, String detail, Throwable cause) {
+            super("ME Security could not read its saved policies from data/" + file + " in the world folder: " + detail
                     + ". Restore that file from a backup, or delete it to reset every ME Security Terminal to the"
                     + " player who placed it with no trusted players. The server is stopping so that the file is"
                     + " not overwritten with empty data.", cause);
@@ -53,7 +68,7 @@ public final class SecuritySavedData extends SavedData {
         /** The dimension as a resource key, parsed once per distinct id, or null when the id is malformed. */
         public ResourceKey<Level> dimensionKey() {
             return DIMENSION_KEYS.computeIfAbsent(dimension, id -> {
-                var parsed = ResourceLocation.tryParse(id);
+                var parsed = Identifier.tryParse(id);
                 return parsed == null ? Optional.empty() : Optional.of(ResourceKey.create(Registries.DIMENSION, parsed));
             }).orElse(null);
         }
@@ -91,20 +106,84 @@ public final class SecuritySavedData extends SavedData {
     private long directoryRevision;
     private long footprintRevision;
 
+    static final Codec<SecuritySavedData> CODEC = new Codec<>() {
+        @Override
+        public <T> DataResult<T> encode(SecuritySavedData data, DynamicOps<T> ops, T prefix) {
+            return DataResult.success(NbtOps.INSTANCE.convertTo(ops, data.save(nbt(ops))));
+        }
+
+        /** Never returns an error result: the game would log it and carry on without the data. */
+        @Override
+        public <T> DataResult<Pair<SecuritySavedData, T>> decode(DynamicOps<T> ops, T input) {
+            if (input == null || !(ops.convertTo(NbtOps.INSTANCE, input) instanceof CompoundTag tag)) {
+                throw new CorruptDataError(FILE, "it holds no policy data", null);
+            }
+            return DataResult.success(Pair.of(load(tag, nbt(ops), FILE), ops.empty()));
+        }
+
+        /** NBT with the caller's registry access, which item and fluid keys need. */
+        private DynamicOps<Tag> nbt(DynamicOps<?> ops) {
+            return ops instanceof RegistryOps<?> registry ? registry.withParent(NbtOps.INSTANCE) : NbtOps.INSTANCE;
+        }
+    };
+    static final SavedDataType<SecuritySavedData> TYPE = new SavedDataType<>(ID, SecuritySavedData::new, CODEC);
+
     public static SecuritySavedData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(
-                factory(() -> server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(NAME + ".dat")), NAME);
+        var loaded = server.getDataStorage().get(TYPE); // asked many times a tick, so look nothing else up
+        return loaded != null ? loaded
+                : open(server.getDataStorage(), server.getWorldPath(LevelResource.DATA), server.registryAccess());
     }
 
     /**
-     * The constructor half only runs when nothing was loaded. If the file is nevertheless on disk, the
-     * read failed below {@link #load} (a truncated or non-NBT file) and starting empty would lose it.
+     * Only for when the storage returned nothing: the world is new to this mod, was last saved by Minecraft 1.21.1,
+     * or its file could not be read. If the current file is on disk, its read failed before it reached
+     * {@link #CODEC} (a truncated or non-NBT file) and starting empty would lose it.
      */
-    static Factory<SecuritySavedData> factory(Supplier<Path> file) {
-        return new Factory<>(() -> {
-            if (Files.exists(file.get())) throw new CorruptDataError("the file exists but is not readable NBT", null);
-            return new SecuritySavedData();
-        }, SecuritySavedData::load);
+    private static SecuritySavedData open(SavedDataStorage storage, Path dataFolder, HolderLookup.Provider registries) {
+        var file = dataFolder.resolve(FILE);
+        if (Files.exists(file)) throw new CorruptDataError(FILE, "the file exists but is not readable NBT", null);
+        var legacy = dataFolder.resolve(LEGACY_FILE);
+        var data = Files.exists(legacy) ? migrate(storage, legacy, file, registries) : new SecuritySavedData();
+        storage.set(TYPE, data);
+        return data;
+    }
+
+    static SecuritySavedData get(SavedDataStorage storage, Path dataFolder, HolderLookup.Provider registries) {
+        var loaded = storage.get(TYPE);
+        return loaded != null ? loaded : open(storage, dataFolder, registries);
+    }
+
+    /**
+     * Brings a 1.21.1 world's owners, trusted players and permissions along. Newer Minecraft looks for saved data
+     * in a folder per mod and does not move a mod's old file there. The new file is written before the old one is
+     * renamed, so there is a complete copy on disk at every moment. The old file must not keep its name: if the new
+     * one were ever deleted to start over, trust that was revoked since the upgrade would come back.
+     */
+    private static SecuritySavedData migrate(SavedDataStorage storage, Path legacy, Path file,
+            HolderLookup.Provider registries) {
+        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
+        CompoundTag saved;
+        try {
+            saved = storage.readTagFromDisk(legacy, null, 0).getCompound("data").orElse(null);
+        } catch (Exception e) {
+            throw new CorruptDataError(LEGACY_FILE, "the file exists but is not readable NBT", e);
+        }
+        if (saved == null) throw new CorruptDataError(LEGACY_FILE, "it holds no policy data", null);
+        var data = load(saved, ops, LEGACY_FILE);
+        try {
+            var tag = new CompoundTag();
+            tag.put("data", data.save(ops));
+            NbtUtils.addCurrentDataVersion(tag);
+            Files.createDirectories(file.getParent());
+            IOUtilities.writeNbtCompressed(tag, file);
+            Files.move(legacy, legacy.resolveSibling(MIGRATED_FILE));
+        } catch (IOException e) {
+            // The data is in memory and saved again with the world; an old file left behind is never read over a new one.
+            LOGGER.warn("Could not finish moving the ME Security policies from data/{} to data/{}", LEGACY_FILE, FILE, e);
+        }
+        LOGGER.info("Imported {} ME Security Terminal policies from data/{}, saved by an older Minecraft version. "
+                + "They are now kept in data/{}.", data.policies.size(), LEGACY_FILE, FILE);
+        return data;
     }
 
     public SecurityPolicy policy(UUID terminal) { return policies.get(terminal); }
@@ -314,106 +393,119 @@ public final class SecuritySavedData extends SavedData {
         var dimension = chunk.dimensionKey();
         if (dimension == null) return true;
         if (server.getLevel(dimension) != null) return false;
-        return server.registryAccess().registry(Registries.LEVEL_STEM)
-                .map(stems -> !stems.containsKey(dimension.location())).orElse(true);
+        return server.registryAccess().lookup(Registries.LEVEL_STEM)
+                .map(stems -> !stems.containsKey(dimension.identifier())).orElse(true);
     }
 
-    public static SecuritySavedData load(CompoundTag tag, HolderLookup.Provider registries) {
+    /**
+     * @param ops NBT ops with registry access, for the keys of uncollected crafting outputs
+     * @param file the file being read, for messages
+     */
+    static SecuritySavedData load(CompoundTag tag, DynamicOps<Tag> ops, String file) {
         var data = new SecuritySavedData();
         // Malformed policy or tombstone data is a world error, never a reason to make storage public or
         // to start over empty. It must leave as an Error: see CorruptDataError.
         // Craft let players collect finished outputs only in the unreleased development formats 2 and 3.
         // Published 1.0.0 and 1.1.0 wrote format 1 and had no collection, so their Craft grants nothing more.
-        int format = tag.contains("format", Tag.TAG_ANY_NUMERIC) ? tag.getInt("format") : 1;
+        int format = tag.getIntOr("format", 1);
         boolean craftImpliesCollect = format == 2 || format == 3;
         try {
-            for (var element : strictList(tag, "policies", Tag.TAG_COMPOUND)) {
-                var row = (CompoundTag) element;
-                if (!row.hasUUID("terminal")) throw new IllegalArgumentException("a policy entry has no terminal id");
-                var id = row.getUUID("terminal");
-                if (!row.contains("policy", Tag.TAG_COMPOUND)) {
-                    throw new IllegalArgumentException("terminal " + id + " has no policy");
-                }
-                data.policies.put(id, PolicyNbt.read(row.getCompound("policy"), craftImpliesCollect));
+            for (var row : strictList(tag, "policies", CompoundTag.class)) {
+                var id = uuid(row, "terminal");
+                if (id == null) throw new IllegalArgumentException("a policy entry has no terminal id");
+                var policy = row.getCompound("policy").orElseThrow(
+                        () -> new IllegalArgumentException("terminal " + id + " has no policy"));
+                data.policies.put(id, PolicyNbt.read(policy, craftImpliesCollect));
                 var chunks = new HashSet<ChunkKey>();
-                for (var c : row.getList("chunks", Tag.TAG_COMPOUND)) {
-                    var chunk = (CompoundTag) c;
-                    chunks.add(new ChunkKey(chunk.getString("dimension"), chunk.getInt("x"), chunk.getInt("z")));
-                }
+                row.getListOrEmpty("chunks").compoundStream().forEach(chunk -> chunks.add(new ChunkKey(
+                        chunk.getStringOr("dimension", ""), chunk.getIntOr("x", 0), chunk.getIntOr("z", 0))));
                 data.footprints.put(id, chunks);
                 if (row.contains("location")) {
-                    var location = row.get("location") instanceof CompoundTag compound ? TerminalLocation.read(compound) : null;
+                    var location = row.getCompound("location").map(TerminalLocation::read).orElse(null);
                     // Optional: an unreadable location is treated like one never recorded.
-                    if (location == null) LOGGER.warn("Ignoring an unreadable location for terminal {} in {}", id, FILE);
+                    if (location == null) LOGGER.warn("Ignoring an unreadable location for terminal {} in data/{}", id, file);
                     else data.locations.put(id, location);
                 }
-                var log = readDenials(row);
+                var log = readDenials(row, file);
                 if (!log.isEmpty()) data.denials.put(id, log);
             }
-            for (var element : strictList(tag, "retired", Tag.TAG_INT_ARRAY)) data.retired.add(NbtUtils.loadUUID(element));
+            for (var element : strictList(tag, "retired", IntArrayTag.class)) {
+                data.retired.add(UUIDUtil.CODEC.parse(NbtOps.INSTANCE, element).getOrThrow(
+                        error -> new IllegalArgumentException("a retired terminal has a malformed id")));
+            }
         } catch (RuntimeException e) {
-            throw new CorruptDataError(e.getMessage() == null ? e.toString() : e.getMessage(), e);
+            throw new CorruptDataError(file, e.getMessage() == null ? e.toString() : e.getMessage(), e);
         }
         // The directory and the allowances grant nothing by themselves, so one bad entry is dropped.
-        for (var element : tag.getList("players", Tag.TAG_COMPOUND)) {
-            var row = (CompoundTag) element;
-            var name = row.getString("name");
-            if (!row.hasUUID("id") || name.isEmpty()) {
-                LOGGER.warn("Skipping an unreadable player directory entry in {}: {}", FILE, row);
-                continue;
+        tag.getListOrEmpty("players").compoundStream().forEach(row -> {
+            var id = uuid(row, "id");
+            var name = row.getStringOr("name", "");
+            if (id == null || name.isEmpty()) {
+                LOGGER.warn("Skipping an unreadable player directory entry in data/{}: {}", file, row);
+            } else {
+                data.players.put(id, name);
             }
-            data.players.put(row.getUUID("id"), name);
-        }
+        });
         // Build once on load, before anyone opens a terminal. Later joins update a single entry.
         data.directory = new PlayerDirectorySearch(data.players);
-        for (var element : tag.getList("craftedOutputs", Tag.TAG_COMPOUND)) {
-            var row = (CompoundTag) element;
-            try {
-                if (!row.hasUUID("terminal") || !row.hasUUID("player")) {
-                    throw new IllegalArgumentException("missing terminal or player id");
-                }
-                data.recordCraftedOutput(row.getUUID("terminal"), row.getUUID("player"),
-                        GenericStack.readTag(registries, row.getCompound("output")));
-            } catch (RuntimeException e) {
-                LOGGER.warn("Skipping an unreadable crafted-output allowance in {}: {}", FILE, e.toString());
+        tag.getListOrEmpty("craftedOutputs").compoundStream().forEach(row -> {
+            var terminal = uuid(row, "terminal");
+            var player = uuid(row, "player");
+            var output = GenericStack.CODEC.parse(ops, row.getCompoundOrEmpty("output")).result().orElse(null);
+            if (terminal == null || player == null || output == null) {
+                LOGGER.warn("Skipping an unreadable crafted-output allowance in data/{}: {}", file, row);
+            } else {
+                data.recordCraftedOutput(terminal, player, output);
             }
-        }
+        });
         return data;
     }
 
     /** The log decides nothing, so an entry that cannot be read is dropped. */
-    private static List<Denial> readDenials(CompoundTag row) {
+    private static List<Denial> readDenials(CompoundTag row, String file) {
         var entries = new ArrayList<Denial>();
-        for (var element : row.getList("denials", Tag.TAG_COMPOUND)) {
-            var entry = (CompoundTag) element;
-            var permission = Permission.byName(entry.getString("permission"));
-            if (entries.size() == MAX_DENIALS || permission == null || !entry.hasUUID("player")
-                    || entry.getInt("count") < 1) {
-                LOGGER.warn("Skipping an unreadable denied attempt in {}: {}", FILE, entry);
-                continue;
+        row.getListOrEmpty("denials").compoundStream().forEach(entry -> {
+            var player = uuid(entry, "player");
+            var permission = Permission.byName(entry.getStringOr("permission", ""));
+            int count = entry.getIntOr("count", 0);
+            if (entries.size() == MAX_DENIALS || permission == null || player == null || count < 1) {
+                LOGGER.warn("Skipping an unreadable denied attempt in data/{}: {}", file, entry);
+            } else {
+                entries.add(new Denial(player, entry.getStringOr("name", ""), permission, count,
+                        entry.getLongOr("last", 0)));
             }
-            entries.add(new Denial(entry.getUUID("player"), entry.getString("name"), permission, entry.getInt("count"),
-                    entry.getLong("last")));
-        }
+        });
         return List.copyOf(entries);
     }
 
-    /** Unlike getList, a present key of the wrong shape is an error instead of an empty list. */
-    private static ListTag strictList(CompoundTag tag, String key, int elementType) {
-        if (!tag.contains(key)) return new ListTag();
-        if (!(tag.get(key) instanceof ListTag list) || !list.isEmpty() && list.getElementType() != elementType) {
-            throw new IllegalArgumentException("'" + key + "' is not a list of the expected kind");
-        }
-        return list;
+    /** Null when the key is missing or holds no UUID. */
+    private static UUID uuid(CompoundTag tag, String key) {
+        return tag.getIntArray(key).filter(ints -> ints.length == 4).map(UUIDUtil::uuidFromIntArray).orElse(null);
     }
 
-    @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    /** Unlike getListOrEmpty, a present key of the wrong shape is an error instead of an empty list. */
+    private static <T extends Tag> List<T> strictList(CompoundTag tag, String key, Class<T> elementType) {
+        if (!tag.contains(key)) return List.of();
+        if (!(tag.get(key) instanceof ListTag list) || !list.stream().allMatch(elementType::isInstance)) {
+            throw new IllegalArgumentException("'" + key + "' is not a list of the expected kind");
+        }
+        return list.stream().map(elementType::cast).toList();
+    }
+
+    /** What is left of some data after the world was saved and loaded. For tests. */
+    public static SecuritySavedData copyThroughNbt(SecuritySavedData data, HolderLookup.Provider registries) {
+        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
+        return CODEC.parse(ops, CODEC.encodeStart(ops, data).getOrThrow()).getOrThrow();
+    }
+
+    /** Written exactly as on Minecraft 1.21.1, so that its files and these are read by the same code. */
+    CompoundTag save(DynamicOps<Tag> ops) {
+        var tag = new CompoundTag();
         tag.putInt("format", FORMAT);
         var entries = new ListTag();
         policies.forEach((id, policy) -> {
             var row = new CompoundTag();
-            row.putUUID("terminal", id);
+            row.store("terminal", UUIDUtil.CODEC, id);
             row.put("policy", PolicyNbt.write(policy));
             var chunks = new ListTag();
             for (var key : footprints.getOrDefault(id, Set.of())) {
@@ -429,7 +521,7 @@ public final class SecuritySavedData extends SavedData {
             var log = new ListTag();
             for (var denial : denials(id)) {
                 var entry = new CompoundTag();
-                entry.putUUID("player", denial.player());
+                entry.store("player", UUIDUtil.CODEC, denial.player());
                 entry.putString("name", denial.name());
                 entry.putString("permission", denial.permission().name());
                 entry.putInt("count", denial.count());
@@ -441,12 +533,12 @@ public final class SecuritySavedData extends SavedData {
         });
         tag.put("policies", entries);
         var tombstones = new ListTag();
-        retired.stream().sorted().forEach(id -> tombstones.add(NbtUtils.createUUID(id)));
+        retired.stream().sorted().forEach(id -> tombstones.add(new IntArrayTag(UUIDUtil.uuidToIntArray(id))));
         tag.put("retired", tombstones);
         var known = new ListTag();
         players.forEach((id, name) -> {
             var row = new CompoundTag();
-            row.putUUID("id", id);
+            row.store("id", UUIDUtil.CODEC, id);
             row.putString("name", name);
             known.add(row);
         });
@@ -454,9 +546,9 @@ public final class SecuritySavedData extends SavedData {
         var outputs = new ListTag();
         craftedOutputs.forEach((claim, amount) -> {
             var row = new CompoundTag();
-            row.putUUID("terminal", claim.terminal());
-            row.putUUID("player", claim.player());
-            row.put("output", GenericStack.writeTag(registries, new GenericStack(claim.key(), amount)));
+            row.store("terminal", UUIDUtil.CODEC, claim.terminal());
+            row.store("player", UUIDUtil.CODEC, claim.player());
+            row.store("output", GenericStack.CODEC, ops, new GenericStack(claim.key(), amount));
             outputs.add(row);
         });
         tag.put("craftedOutputs", outputs);

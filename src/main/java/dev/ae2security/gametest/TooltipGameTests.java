@@ -15,24 +15,19 @@ import dev.ae2security.security.Permission;
 import dev.ae2security.security.SecuritySavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** The Jade and WTHIT tooltip data a real, placed Security Terminal sends to each kind of player. */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class TooltipGameTests {
     private static final BlockPos ORIGIN = BlockPos.ZERO;
 
     private TooltipGameTests() {}
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void tooltipShowsTheOwnerToEveryoneAndAccessToTheViewer(GameTestHelper helper) {
         var level = helper.getLevel();
         var position = helper.absolutePos(ORIGIN);
@@ -66,7 +61,7 @@ public final class TooltipGameTests {
     private static Shown shown(ServerPlayer player, SecurityTerminalPart terminal) {
         var tag = new CompoundTag();
         SecurityTerminalTooltip.provideServerData(player, terminal, tag);
-        return Shown.fromTag(tag.getCompound("ae2security"));
+        return Shown.fromTag(tag.getCompoundOrEmpty("ae2security"));
     }
 
     private static ServerPlayer player(ServerLevel level, String name) {

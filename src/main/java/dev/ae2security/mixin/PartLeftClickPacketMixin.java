@@ -17,6 +17,6 @@ public abstract class PartLeftClickPacketMixin {
     @Inject(method = "handleOnServer", at = @At("HEAD"), cancellable = true)
     private void ae2security$reach(ServerPlayer player, CallbackInfo callback) {
         var pos = hitResult().getBlockPos();
-        if (!SecurityHardware.loaded(player.level(), pos) || !player.canInteractWithBlock(pos, 1)) callback.cancel();
+        if (!SecurityHardware.loaded(player.level(), pos) || !player.isWithinBlockInteractionRange(pos, 1)) callback.cancel();
     }
 }

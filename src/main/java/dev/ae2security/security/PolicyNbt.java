@@ -2,21 +2,21 @@ package dev.ae2security.security;
 
 import java.util.HashMap;
 import java.util.UUID;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 
 public final class PolicyNbt {
     private PolicyNbt() {}
 
     public static CompoundTag write(SecurityPolicy policy) {
         var tag = new CompoundTag();
-        tag.putUUID("owner", policy.owner());
+        tag.store("owner", UUIDUtil.CODEC, policy.owner());
         tag.putLong("revision", policy.revision());
         var entries = new ListTag();
         policy.trusted().entrySet().stream().sorted(java.util.Map.Entry.comparingByKey()).forEach(entry -> {
             var row = new CompoundTag();
-            row.putUUID("player", entry.getKey());
+            row.store("player", UUIDUtil.CODEC, entry.getKey());
             row.putInt("permissions", entry.getValue());
             entries.add(row);
         });
@@ -33,15 +33,16 @@ public final class PolicyNbt {
      *        crafted output was part of Craft, so those entries keep that behavior
      */
     public static SecurityPolicy read(CompoundTag tag, boolean craftImpliesCollect) {
-        if (!tag.hasUUID("owner")) throw new IllegalArgumentException("Security policy has no owner");
+        var owner = tag.read("owner", UUIDUtil.CODEC)
+                .orElseThrow(() -> new IllegalArgumentException("Security policy has no owner"));
         var entries = new HashMap<UUID, Integer>();
-        for (var element : tag.getList("trusted", Tag.TAG_COMPOUND)) {
-            var row = (CompoundTag) element;
-            if (!row.hasUUID("player")) throw new IllegalArgumentException("Trusted entry has no UUID");
-            int permissions = row.getInt("permissions");
+        tag.getListOrEmpty("trusted").compoundStream().forEach(row -> {
+            var player = row.read("player", UUIDUtil.CODEC)
+                    .orElseThrow(() -> new IllegalArgumentException("Trusted entry has no UUID"));
+            int permissions = row.getIntOr("permissions", 0);
             if (craftImpliesCollect && Permission.CRAFT.in(permissions)) permissions |= Permission.COLLECT.bit();
-            entries.put(row.getUUID("player"), permissions);
-        }
-        return new SecurityPolicy(tag.getUUID("owner"), entries, tag.getLong("revision"));
+            entries.put(player, permissions);
+        });
+        return new SecurityPolicy(owner, entries, tag.getLongOr("revision", 0));
     }
 }

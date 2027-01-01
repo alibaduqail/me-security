@@ -84,10 +84,15 @@ class SecurityTerminalTooltipTest {
         var owner = (TranslatableContents) lines.get(0).getContents();
         assertEquals("Ali", owner.getArgs()[0]);
         var permissions = ((Component) ((TranslatableContents) lines.get(1).getContents()).getArgs()[0]).getString();
-        // Without a client language loaded, each permission renders as its translation key, in screen order.
-        assertTrue(permissions.indexOf("permission.ae2security.view") < permissions.indexOf("permission.ae2security.extract"));
-        assertTrue(permissions.indexOf("permission.ae2security.extract") < permissions.indexOf("permission.ae2security.craft"));
-        assertFalse(permissions.contains("permission.ae2security.build"));
+        assertTrue(permissions.contains(name("view")) && permissions.contains(name("extract")), permissions);
+        assertTrue(permissions.indexOf(name("view")) < permissions.indexOf(name("extract")), "screen order");
+        assertTrue(permissions.indexOf(name("extract")) < permissions.indexOf(name("craft")), "screen order");
+        assertFalse(permissions.contains(name("build")));
+    }
+
+    /** The translation key, or the English text if another test loaded it. */
+    private static String name(String permission) {
+        return Component.translatable("permission.ae2security." + permission).getString();
     }
 
     private static List<String> keys(List<Component> lines) {

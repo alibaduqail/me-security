@@ -17,12 +17,11 @@ import dev.ae2security.part.SecurityTerminalPart;
 import dev.ae2security.security.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
@@ -32,18 +31,14 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** In-world lifecycle checks run by the dedicated GameTest server. */
-@GameTestHolder(MESecurity.ID)
-@PrefixGameTestTemplate(false)
 public final class SecurityGameTests {
     private static final BlockPos TERMINAL_POS = BlockPos.ZERO;
 
     private SecurityGameTests() {}
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void terminalLifecycle(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "SecurityOwner"));
@@ -128,7 +123,7 @@ public final class SecurityGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void conflictingTerminals(GameTestHelper helper) {
         var level = helper.getLevel();
         var firstOwner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "ConflictOwnerA"));
@@ -178,7 +173,7 @@ public final class SecurityGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void placementPermissions(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "BuildOwner"));
@@ -256,7 +251,7 @@ public final class SecurityGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void disconnectedColorsDoNotRequireBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "ColorOwner"));
@@ -283,7 +278,7 @@ public final class SecurityGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void disconnectedPartsCanBePlacedAndRemoved(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "PartOwner"));
@@ -309,7 +304,7 @@ public final class SecurityGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void cableRecolorRequiresBuild(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "PaintOwner"));
@@ -332,7 +327,7 @@ public final class SecurityGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void recoloringCannotJoinProtectedNetworks(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "MergeOwner"));
@@ -354,7 +349,7 @@ public final class SecurityGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void disconnectedToggleRemovalChecksBothGrids(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "ToggleOwner"));
@@ -377,7 +372,7 @@ public final class SecurityGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void rapidPermissionClicksUseLivePolicy(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "ClickOwner"));
@@ -416,7 +411,7 @@ public final class SecurityGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void verifiedSplitBecomesPublicAndRejoinProtects(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "SplitOwner"));
@@ -448,7 +443,7 @@ public final class SecurityGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void craftOnlyCollectsOwnCompletedOutput(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "OutputOwner"));
@@ -488,14 +483,12 @@ public final class SecurityGameTests {
             helper.assertValueEqual(0L, data.craftedAmount(id, crafter.getUUID(), diamond), "simulation grants nothing");
             network.insert(diamond, 2, Actionable.MODULATE, machine);
             helper.assertValueEqual(0L, data.craftedAmount(id, crafter.getUUID(), diamond), "partial job grants nothing");
-            var savedCpu = new net.minecraft.nbt.CompoundTag();
-            cpu.craftingLogic.writeToNBT(savedCpu, level.registryAccess());
-            cpu.craftingLogic.readFromNBT(savedCpu, level.registryAccess());
+            var savedCpu = TestNbt.save(level, cpu.craftingLogic::writeToNBT);
+            cpu.craftingLogic.readFromNBT(TestNbt.input(level, savedCpu));
             network.insert(diamond, 2, Actionable.MODULATE, machine);
             helper.assertValueEqual(4L, data.craftedAmount(id, crafter.getUUID(), diamond),
                     "completed job retains its requesting UUID through CPU reload");
-            var restored = SecuritySavedData.load(data.save(new net.minecraft.nbt.CompoundTag(), level.registryAccess()),
-                    level.registryAccess());
+            var restored = SecuritySavedData.copyThroughNbt(data, level.registryAccess());
             helper.assertValueEqual(4L, restored.craftedAmount(id, crafter.getUUID(), diamond), "allowance survives world save");
             helper.assertValueEqual(0L, network.extract(diamond, 4, Actionable.MODULATE, IActionSource.ofPlayer(other)),
                     "another crafter cannot collect this player's output");
@@ -580,7 +573,7 @@ public final class SecurityGameTests {
         };
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void craftingContextIsGridBound(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "CraftOwner"));
@@ -630,7 +623,7 @@ public final class SecurityGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    @GameTest(timeoutTicks = 100)
     public static void permissionRevocationClosesOpenStorage(GameTestHelper helper) {
         var level = helper.getLevel();
         var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "RevokeOwner"));
