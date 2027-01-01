@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.1-26.1.2 - Unreleased
+## 1.4.1-26.1.2 - 2027-01-01
 
 ME Security 1.4.1 for Minecraft 26.1.2, with everything the 1.21.1 version does. It is a beta because Applied Energistics 2 is still a beta on this Minecraft version.
 
