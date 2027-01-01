@@ -1,8 +1,9 @@
 name: Release
 
-# Pushing a tag such as v1.2.3 builds that commit and publishes it to GitHub Releases,
-# Modrinth and CurseForge. The tag must match mod_version in gradle.properties, the
-# tagged commit must be on main, and CHANGELOG.md must have a "## 1.2.3" section.
+# Releases for Minecraft 26.1.2. Pushing a tag such as v1.2.3-26.1.2 builds that commit and
+# publishes it to GitHub Releases, Modrinth and CurseForge as a beta. The tag must match
+# mod_version and minecraft_version in gradle.properties, the tagged commit must be on
+# mc/26.1.2-neoforge, and CHANGELOG.md must have a "## 1.2.3-26.1.2" section.
 on:
   push:
     tags: ['v*']
@@ -47,15 +48,16 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           mod_version="$(sed -n 's/^mod_version=//p' gradle.properties)"
+          minecraft_version="$(sed -n 's/^minecraft_version=//p' gradle.properties)"
           ae2_version="$(sed -n 's/^ae2_version=//p' gradle.properties)"
 
-          if [ "$version" != "$mod_version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match mod_version=$mod_version in gradle.properties."
+          if [ "$version" != "$mod_version-$minecraft_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match mod_version=$mod_version and minecraft_version=$minecraft_version in gradle.properties."
             exit 1
           fi
 
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::Tag $GITHUB_REF_NAME points at a commit that is not on main."
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/mc/26.1.2-neoforge; then
+            echo "::error::Tag $GITHUB_REF_NAME points at a commit that is not on mc/26.1.2-neoforge."
             exit 1
           fi
 
@@ -78,17 +80,19 @@ jobs:
           fi
 
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "mod_version=$mod_version" >> "$GITHUB_OUTPUT"
+          echo "minecraft_version=$minecraft_version" >> "$GITHUB_OUTPUT"
           echo "ae2_version=$ae2_version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       # Also validates the Gradle wrapper jar against Gradle's published checksums.
       - uses: gradle/actions/setup-gradle@v6
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/mc/26.1.2-neoforge' }}
 
       - name: Build
         run: ./gradlew build --stacktrace
@@ -133,18 +137,22 @@ jobs:
           curseforge-files: build/libs/ae2security-${{ steps.version.outputs.version }}.jar
 
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          github-name: ME Security ${{ steps.version.outputs.version }}
+          github-name: ME Security ${{ steps.version.outputs.mod_version }} for Minecraft ${{ steps.version.outputs.minecraft_version }}
+          # Keeps the 1.21.1 release as the one GitHub calls the latest.
+          github-prerelease: true
           github-changelog-file: build/github-release-notes.md
           github-files: |
             build/libs/ae2security-${{ steps.version.outputs.version }}.jar
             build/libs/ae2security-${{ steps.version.outputs.version }}-sources.jar
 
-          name: ME Security Terminal ${{ steps.version.outputs.version }}
+          name: ME Security Terminal ${{ steps.version.outputs.mod_version }} for Minecraft ${{ steps.version.outputs.minecraft_version }}
           version: ${{ steps.version.outputs.version }}
+          # As long as AE2 is a beta on this Minecraft version.
+          version-type: beta
           changelog-file: build/changelog.md
           loaders: neoforge
-          game-versions: 1.21.1
-          java: 21
+          game-versions: ${{ steps.version.outputs.minecraft_version }}
+          java: 25
           environment: client | server
           # CurseForge dependencies are given by slug: mc-publish looks numeric IDs up through
           # CurseForge's public API and quietly drops a dependency when that lookup fails.

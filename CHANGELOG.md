@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.0-26.1.2 - Unreleased
+
+ME Security 1.4.0 for Minecraft 26.1.2, with everything the 1.21.1 version does. It is a beta because Applied Energistics 2 is still a beta on this Minecraft version.
+
+### Upgrading a world from 1.21.1
+
+- **Back up the world first, and have ME Security installed the first time you open it.** Minecraft cannot open an upgraded world in 1.21.1 again.
+- Terminal owners, trusted players, permissions and the log of denied attempts are kept. Minecraft now looks for them in another file, so the first start imports the old one and renames it to `ae2security_policies.dat.migrated`.
+- AE2 forgets who placed its devices in this upgrade and would credit them to whoever builds first. ME Security restores that, because it decides who may secure a network and what a subnet may do.
+
+### Differences from 1.21.1
+
+- A Spatial IO Port whose pylons are in another dimension is checked there. AE2 moves that region now; on 1.21.1 it did not.
+- A Security Terminal removed with `/setblock` or `/fill` still releases its network, but its old policy stays in the save file unused. `/mesecurity retire` removes it.
+
+### Compatibility
+
+- Minecraft 26.1.2, Java 25, NeoForge 26.1.2.126 or newer 26.1.2.x, AE2 26.1.16-beta and GuideME 26.1.17-beta or newer. AE2 Wireless Terminals 26.1.4-beta is optional.
+
 ## 1.4.0 - 2026-12-29
 
 ### Security

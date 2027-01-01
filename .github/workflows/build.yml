@@ -3,7 +3,7 @@ name: Build
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ['mc/26.1.2-neoforge']
   workflow_dispatch:
 
 permissions:
@@ -24,12 +24,12 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       # Also validates the Gradle wrapper jar against Gradle's published checksums.
       - uses: gradle/actions/setup-gradle@v6
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/mc/26.1.2-neoforge' }}
 
       - name: Build
         run: ./gradlew build --stacktrace
@@ -60,11 +60,11 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       - uses: gradle/actions/setup-gradle@v6
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/mc/26.1.2-neoforge' }}
 
       - name: Run game test server
         run: ./gradlew runGameTestServer --stacktrace

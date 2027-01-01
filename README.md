@@ -2,7 +2,8 @@
 
 ME Security is a NeoForge addon for Applied Energistics 2 that restores a classic-inspired ME Security Terminal. The terminal is an AE2 cable part; attaching it makes an ME grid private to its owner and lets that owner grant per-player access.
 
-The current release is **1.4.0**. Its payload protocol (version 7) is incompatible with 1.3.3 and
+This branch is ME Security **1.4.0** for Minecraft 26.1.2, a beta for as long as Applied Energistics 2 is one there.
+The release for Minecraft 1.21.1 is on `main`. The payload protocol (version 7) is incompatible with 1.3.3 and
 earlier, so clients and servers must update together. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 ME Security is licensed under the GNU Lesser General Public License v3.0 or later.
 
@@ -12,15 +13,23 @@ Install the same mod set on the client and dedicated server.
 
 | Component | Supported version | Required |
 |---|---:|---:|
-| Minecraft | 1.21.1 | Yes |
-| Java | 21 | Yes |
-| NeoForge | 21.1.250 or newer 21.1.x | Yes |
-| Applied Energistics 2 | 19.2.20 | Yes |
-| GuideME | 21.1.1 or newer | Yes; separate mod that AE2 requires |
-| AE2 Wireless Terminals | 19.5.1 to 19.6.x | No |
+| Minecraft | 26.1.2 | Yes |
+| Java | 25 | Yes |
+| NeoForge | 26.1.2.126 or newer 26.1.2.x | Yes |
+| Applied Energistics 2 | 26.1.16-beta | Yes |
+| GuideME | 26.1.17-beta or newer | Yes; separate mod that AE2 requires |
+| AE2 Wireless Terminals | 26.1.4-beta | No |
 | Jade or WTHIT | Any version AE2 supports | No |
 
-The AE2 version is deliberately exact, and AE2 Wireless Terminals is limited to the 19.5.1 to 19.6.x range. ME Security uses version-targeted enforcement hooks and refuses unsupported combinations instead of silently disabling a check. NeoForge and GuideME accept newer releases.
+The AE2 and AE2 Wireless Terminals versions are deliberately exact. ME Security uses version-targeted enforcement hooks and refuses unsupported combinations instead of silently disabling a check. NeoForge and GuideME accept newer releases.
+
+### Worlds from Minecraft 1.21.1
+
+Back the world up first; Minecraft cannot open it in 1.21.1 again. Owners, trusted players, permissions and the log of
+denied attempts are kept. The first start imports them from `data/ae2security_policies.dat` into
+`data/ae2security/policies.dat` and renames the old file to `ae2security_policies.dat.migrated`. It also restores who
+placed each AE2 device, which AE2 itself forgets in this upgrade. Open the world with ME Security installed the first
+time: AE2 would otherwise hand those records to whoever places a device first, and that cannot be undone.
 
 ## Using the terminal
 
