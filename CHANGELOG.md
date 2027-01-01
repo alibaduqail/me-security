@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.1-1.20.1 - Unreleased
+## 1.4.1-1.20.1 - 2027-01-01
 
 First release for Minecraft 1.20.1, on Forge. It has everything in 1.4.1 for Minecraft 1.21.1, listed below. AE2 dropped its own security terminal in this version of Minecraft; this brings one back.
 
