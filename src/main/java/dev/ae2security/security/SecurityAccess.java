@@ -137,17 +137,16 @@ public final class SecurityAccess {
     }
 
     /**
-     * Mount-time rule for a storage bus: AE2 grid hardware (native or add-on) of another protected network (an Interface's
-     * whole-network storage, an ME Chest's cell) is only mounted when the bus's placer has Build there.
+     * Rule for what a storage bus may mount and keep using: AE2 grid hardware (native or add-on) of another protected network (an Interface's
+     * whole-network storage, an ME Chest's cell) is only reachable when the bus's placer has Build there.
      * UNRESOLVED means the faced hardware has no grid yet and the caller should look again later.
-     * A mount that was legitimate stays mounted until the bus re-evaluates its target; {@link #transfer}
-     * still stops Interface transfers live once the placer loses Build.
+     * {@link MountedStorage} asks again while mounted.
      */
     public static AccessDecision adjacentStorage(appeng.parts.AEBasePart bus) {
         var level = bus.getLevel();
         if (level == null || level.isClientSide()) return AccessDecision.ALLOW;
         var side = bus.getSide();
-        var target = side == null ? null : level.getBlockEntity(bus.getBlockEntity().getBlockPos().relative(side));
+        var target = faced(bus);
         if (!SecurityHardware.gridHost(target)) return AccessDecision.ALLOW;
         var faced = target instanceof IPartHost parts ? parts.getPart(side.getOpposite()) : null;
         Collection<IGrid> grids;
@@ -176,6 +175,16 @@ public final class SecurityAccess {
             if (security.check(placer, Permission.BUILD, false) != AccessDecision.ALLOW) return AccessDecision.DENIED;
         }
         return AccessDecision.ALLOW;
+    }
+
+    private static net.minecraft.world.level.block.entity.BlockEntity faced(appeng.parts.AEBasePart bus) {
+        var side = bus.getSide();
+        return side == null ? null : bus.getLevel().getBlockEntity(bus.getBlockEntity().getBlockPos().relative(side));
+    }
+
+    /** Whether the faced block can belong to a network, and so could be protected now or later. */
+    public static boolean facesGridHost(appeng.parts.AEBasePart bus) {
+        return SecurityHardware.gridHost(faced(bus));
     }
 
     /** Uses the same terminal identity across saves and grid rebuilds, never a neighboring grid's allowance. */

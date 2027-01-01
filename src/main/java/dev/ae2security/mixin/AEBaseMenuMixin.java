@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.*;
 @Mixin(value = AEBaseMenu.class, remap = false)
 public abstract class AEBaseMenuMixin {
     @Inject(method = {"broadcastChanges", "sendAllDataToRemote", "receiveClientAction", "clicked", "doAction", "swapSlotContents", "setFilter"},
-            at = @At("HEAD"), cancellable = true)
+            at = @At("HEAD"), cancellable = true, require = 7)
     private void ae2security$guard(CallbackInfo ci) {
         if (!SecurityAccess.menu((AEBaseMenu) (Object) this)) ci.cancel();
     }

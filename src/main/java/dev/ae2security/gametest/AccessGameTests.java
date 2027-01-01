@@ -1,5 +1,14 @@
 package dev.ae2security.gametest;
 
+import appeng.menu.me.networktool.NetworkStatusMenu;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ServerboundPickItemFromBlockPacket;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.level.GameType;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -138,10 +147,11 @@ public final class AccessGameTests {
             helper.runAfterDelay(100, () -> {
                 helper.assertTrue(owned.getGridNode().getGrid() != grid && foreign.getGridNode().getGrid() != grid,
                         "the subnets must stay separate grids");
-                helper.assertTrue(owned.getInternalHandler() == network, "the owner's bus mounts the Interface's network");
-                helper.assertTrue(built.getInternalHandler() == network, "a Build player's bus mounts it too");
-                helper.assertTrue(foreign.getInternalHandler() != network, "an outsider's bus must not mount the protected network");
+                helper.assertTrue(owned.getInternalHandler() instanceof SupplierStorage, "the owner's bus mounts the Interface's network");
+                helper.assertTrue(built.getInternalHandler() instanceof SupplierStorage, "a Build player's bus mounts it too");
+                helper.assertFalse(foreign.getInternalHandler() instanceof SupplierStorage, "an outsider's bus must not mount the protected network");
                 helper.assertValueEqual(20L, visible(owned), "the owner's subnet sees the protected stock");
+                helper.assertValueEqual(20L, visible(built), "and so does a Build player's");
                 helper.assertValueEqual(0L, visible(foreign), "an outsider's subnet sees nothing");
                 helper.assertValueEqual(1L, storage(owned).extract(DIAMOND, 1, Actionable.SIMULATE, IActionSource.ofMachine(owned)),
                         "the owner's subnet machines may extract");
@@ -164,10 +174,14 @@ public final class AccessGameTests {
                         "revoking Build stops an already mounted subnet immediately");
                 helper.assertValueEqual(20L, stock.amount(DIAMOND), "denied transfers move nothing");
 
-                for (var away : new Direction[] {Direction.EAST, Direction.UP, Direction.SOUTH}) clear(level, face, away);
-                level.setBlockAndUpdate(face, Blocks.AIR.defaultBlockState());
-                level.setBlockAndUpdate(hub, Blocks.AIR.defaultBlockState());
-                helper.succeed();
+                helper.runAfterDelay(2, () -> {
+                    helper.assertValueEqual(0L, visible(built), "and the subnet no longer sees what the network holds");
+                    helper.assertValueEqual(20L, visible(owned), "while the owner's still does");
+                    for (var away : new Direction[] {Direction.EAST, Direction.UP, Direction.SOUTH}) clear(level, face, away);
+                    level.setBlockAndUpdate(face, Blocks.AIR.defaultBlockState());
+                    level.setBlockAndUpdate(hub, Blocks.AIR.defaultBlockState());
+                    helper.succeed();
+                });
             });
         });
     }
@@ -205,6 +219,134 @@ public final class AccessGameTests {
                 helper.succeed();
             });
         });
+    }
+
+    /**
+     * A bus keeps what it mounted until something makes it look again, and neither a new Security Terminal nor a
+     * changed permission does. The chest's cell has no check of its own, so the mount has to keep asking.
+     */
+    @GameTest(timeoutTicks = 300)
+    public static void mountedChestFollowsThePermissionsOfTheNetwork(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var chestPos = helper.absolutePos(CENTER);
+        var hub = chestPos.below();
+        var owner = player(level, "MountedChestOwner", chestPos);
+        var builder = player(level, "MountedChestBuilder", chestPos);
+        level.setBlockAndUpdate(chestPos, AEBlocks.ME_CHEST.block().defaultBlockState());
+        var chest = (MEChestBlockEntity) level.getBlockEntity(chestPos);
+        PartHelper.setPart(level, hub, null, owner, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
+        chest.getInternalInventory().setItemDirect(1, filledCell());
+        var away = chest.getFront().getAxis() == Direction.Axis.X ? Direction.SOUTH : Direction.EAST;
+        var bus = subnet(level, chestPos, away, builder);
+        helper.runAfterDelay(100, () -> {
+            helper.assertValueEqual(12L, visible(bus), "the bus is mounted before the network is protected");
+            var terminal = PartHelper.setPart(level, hub, Direction.NORTH, owner, MESecurity.TERMINAL_ITEM.get());
+            helper.runAfterDelay(20, () -> {
+                helper.assertTrue(bus.getGridNode().getGrid() != terminal.getGridNode().getGrid(), "the subnet stays separate");
+                assertMounted(helper, bus, false, "a Security Terminal placed later");
+                trust(level, terminal, owner, builder, Permission.BUILD.bit());
+                helper.runAfterDelay(5, () -> {
+                    assertMounted(helper, bus, true, "granting Build");
+                    trust(level, terminal, owner, builder, 0);
+                    helper.runAfterDelay(5, () -> {
+                        assertMounted(helper, bus, false, "revoking Build");
+                        clear(level, chestPos, away);
+                        chest.getInternalInventory().setItemDirect(1, ItemStack.EMPTY);
+                        level.setBlockAndUpdate(chestPos, Blocks.AIR.defaultBlockState());
+                        level.setBlockAndUpdate(hub, Blocks.AIR.defaultBlockState());
+                        helper.succeed();
+                    });
+                });
+            });
+        });
+    }
+
+    private static void assertMounted(GameTestHelper helper, StorageBusPart bus, boolean allowed, String after) {
+        var source = IActionSource.ofMachine(bus);
+        helper.assertValueEqual(allowed ? 12L : 0L, visible(bus), "visible after " + after);
+        helper.assertValueEqual(allowed ? 1L : 0L, storage(bus).extract(DIAMOND, 1, Actionable.SIMULATE, source),
+                "extractable after " + after);
+        helper.assertValueEqual(allowed ? 1L : 0L, storage(bus).insert(DIAMOND, 1, Actionable.SIMULATE, source),
+                "insertable after " + after);
+    }
+
+    /** In creative mode the server copies a picked block together with its contents, and placing it builds the copy. */
+    @GameTest(timeoutTicks = 100)
+    public static void creativePickBlockCopiesContentsOnlyWithBuild(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var hub = helper.absolutePos(CENTER);
+        var drivePos = hub.east();
+        var owner = player(level, "PickOwner", hub);
+        var outsider = player(level, "PickOutsider", hub);
+        var terminal = terminal(level, hub, Direction.NORTH, owner);
+        level.setBlockAndUpdate(drivePos, AEBlocks.DRIVE.block().defaultBlockState());
+        var drive = (appeng.blockentity.storage.DriveBlockEntity) level.getBlockEntity(drivePos);
+        drive.getInternalInventory().setItemDirect(0, filledCell());
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(SecurityAccess.grid(drive) == terminal.getGridNode().getGrid(), "the drive is protected");
+            helper.assertTrue(pick(owner, drivePos).has(DataComponents.BLOCK_ENTITY_DATA), "the owner copies the contents too");
+            var picked = pick(outsider, drivePos);
+            helper.assertTrue(picked.is(AEBlocks.DRIVE.asItem()), "a stranger still gets the block");
+            helper.assertFalse(picked.has(DataComponents.BLOCK_ENTITY_DATA), "but not what is inside it");
+            drive.getInternalInventory().setItemDirect(0, ItemStack.EMPTY);
+            level.setBlockAndUpdate(drivePos, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(hub, Blocks.AIR.defaultBlockState());
+            helper.succeed();
+        });
+    }
+
+    private static ItemStack pick(ServerPlayer player, BlockPos pos) {
+        var mode = player.gameMode.getGameModeForPlayer();
+        player.setGameMode(GameType.CREATIVE);
+        player.getInventory().clearContent();
+        try {
+            // The fake player's own connection ignores packets, so use a real listener for it.
+            var connection = player.connection;
+            try {
+                new ServerGamePacketListenerImpl(player.level().getServer(), new Connection(PacketFlow.SERVERBOUND), player,
+                        CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
+                    @Override public void send(Packet<?> packet) {}
+                }.handlePickItemFromBlock(new ServerboundPickItemFromBlockPacket(pos, true));
+            } finally {
+                player.connection = connection;
+            }
+            return player.getInventory().getSelectedItem().copy();
+        } finally {
+            player.getInventory().clearContent();
+            player.setGameMode(mode);
+        }
+    }
+
+    /** The status screen sends its list before AE2 asks whether the menu is still valid. */
+    @GameTest(timeoutTicks = 100)
+    public static void statusScreenSendsNothingWithoutAccess(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var hub = helper.absolutePos(CENTER);
+        var owner = player(level, "StatusSendOwner", hub);
+        var outsider = player(level, "StatusSendOutsider", hub);
+        terminal(level, hub, Direction.NORTH, owner);
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(sendsStatus(owner, hub), "the owner's screen is filled");
+            helper.assertFalse(sendsStatus(outsider, hub), "a screen that lost access is not");
+            level.setBlockAndUpdate(hub, Blocks.AIR.defaultBlockState());
+            helper.succeed();
+        });
+    }
+
+    private static boolean sendsStatus(ServerPlayer player, BlockPos clicked) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, AEItems.NETWORK_TOOL.stack());
+        try {
+            var menu = new NetworkStatusMenu(9, player.getInventory(), toolHost(player, clicked));
+            menu.broadcastChanges();
+            // AE2 starts this count at 40 and sets it back to zero whenever it sends the list.
+            var delay = NetworkStatusMenu.class.getDeclaredField("delay");
+            delay.setAccessible(true);
+            return delay.getInt(menu) == 0;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        } finally {
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        }
     }
 
     /** A2: the CPU screen opens with View, but its scheduling mode is hardware configuration. */

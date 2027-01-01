@@ -16,6 +16,7 @@ import org.junit.jupiter.api.TestFactory;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
 
@@ -47,7 +48,7 @@ class MixinApplicationTest {
     }
 
     @Test void everyMixinIsListed() throws Exception {
-        assertEquals(WIRELESS ? 33 : 31, mixins().size());
+        assertEquals(WIRELESS ? 34 : 32, mixins().size());
     }
 
     @TestFactory List<DynamicTest> everyHookIsInItsTarget() throws Exception {
@@ -70,11 +71,41 @@ class MixinApplicationTest {
         assertTrue(merged, "nothing of " + mixin + " is in " + target);
     }
 
-    private static List<String> targets(String mixin) throws IOException {
+    /**
+     * Mixin adds up what one annotation found in all the methods it names, so the default of one would still be
+     * met after AE2 renames all but one of them.
+     */
+    @Test void aHookInSeveralMethodsRequiresEveryOne() throws Exception {
+        int checked = 0;
+        for (var mixin : mixins()) {
+            for (var method : read(mixin).methods) {
+                if (method.visibleAnnotations == null) continue;
+                for (var annotation : method.visibleAnnotations) {
+                    if (!(value(annotation, "method") instanceof List<?> names) || names.size() < 2) continue;
+                    checked++;
+                    assertTrue(value(annotation, "require") instanceof Integer require && require >= names.size(),
+                            mixin + "." + method.name + " has to require all of " + names);
+                }
+            }
+        }
+        assertEquals(4, checked, "hooks that name several methods");
+    }
+
+    private static Object value(AnnotationNode annotation, String name) {
+        int index = annotation.values == null ? -1 : annotation.values.indexOf(name);
+        return index < 0 ? null : annotation.values.get(index + 1);
+    }
+
+    private static ClassNode read(String mixin) throws IOException {
         var node = new ClassNode(Opcodes.ASM9);
         try (var stream = open((PACKAGE + mixin).replace('.', '/') + ".class")) {
             new ClassReader(stream).accept(node, ClassReader.SKIP_CODE);
         }
+        return node;
+    }
+
+    private static List<String> targets(String mixin) throws IOException {
+        var node = read(mixin);
         var targets = new ArrayList<String>();
         for (var annotation : node.invisibleAnnotations) {
             if (!annotation.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;")) continue;

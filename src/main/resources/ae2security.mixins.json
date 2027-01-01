@@ -35,7 +35,8 @@
     "ConfigButtonPacketMixin",
     "StorageBusPartMixin",
     "ItemPickupStrategyMixin",
-    "TinyTNTPrimedEntityMixin"
+    "TinyTNTPrimedEntityMixin",
+    "PickBlockMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(value = AbstractCraftingUnitBlock.class, remap = false)
 public abstract class CraftingUnitBlockMixin {
     @WrapOperation(method = {"upgrade", "removeUpgrade"}, at = @At(value = "INVOKE",
-            target = "Lappeng/block/crafting/AbstractCraftingUnitBlock;transform(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z"))
+            target = "Lappeng/block/crafting/AbstractCraftingUnitBlock;transform(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z"), require = 2)
     private boolean ae2security$upgrade(AbstractCraftingUnitBlock<?> block, Level level, BlockPos pos, BlockState state,
             Operation<Boolean> original, @Local(argsOnly = true) Player player) {
         return SecurityPlacement.allowStateChange(level, pos, state, player) && original.call(block, level, pos, state);
