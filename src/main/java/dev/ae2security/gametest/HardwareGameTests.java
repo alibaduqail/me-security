@@ -3,7 +3,10 @@ package dev.ae2security.gametest;
 import java.util.*;
 
 import appeng.api.config.Actionable;
+import appeng.api.networking.IGrid;
+import appeng.api.networking.events.GridSpatialEvent;
 import appeng.api.networking.security.IActionSource;
+import appeng.api.networking.spatial.ISpatialService;
 import appeng.api.parts.PartHelper;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.StorageCells;
@@ -618,6 +621,53 @@ public final class HardwareGameTests {
                 helper.succeed();
             });
         });
+    }
+
+    /**
+     * The region a Spatial IO Port swaps is where its pylons are. Through a quantum link that can be another
+     * dimension, so the same coordinates next to the port say nothing.
+     */
+    @GameTest(timeoutTicks = 120)
+    public static void spatialIoIsCheckedWhereThePylonsAre(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var port = helper.absolutePos(CENTER);
+        var nether = level.getServer().getLevel(Level.NETHER);
+        var base = new BlockPos(port.getX(), 100, port.getZ());
+        var chunk = net.minecraft.world.level.ChunkPos.containing(base);
+        nether.setChunkForced(chunk.x(), chunk.z(), true);
+        nether.getChunk(base);
+        var terminal = terminal(nether, base, player(nether, "SpatialVictim", base));
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(SecurityHardware.protectedBlock(nether, base), "precondition: a protected base in the Nether");
+            helper.assertTrue(level.isEmptyBlock(base), "precondition: nothing at the same place in the port's dimension");
+            helper.assertTrue(transitionPrevented(level, port, nether, base), "a base cannot be cut out from another dimension");
+            helper.assertFalse(transitionPrevented(nether, base, level, base), "a region with nobody's hardware in it is free");
+            SecuritySavedData.get(level.getServer()).retire(terminal.terminalId());
+            nether.setBlockAndUpdate(base, Blocks.AIR.defaultBlockState());
+            nether.setChunkForced(chunk.x(), chunk.z(), false);
+            helper.succeed();
+        });
+    }
+
+    /** What AE2 is told before a port in one level swaps a region around {@code center} in another. */
+    private static boolean transitionPrevented(ServerLevel portLevel, BlockPos port, ServerLevel region, BlockPos center) {
+        var spatial = proxy(ISpatialService.class, Map.of("hasRegion", true, "isValidRegion", true, "getLevel", region,
+                "getMin", center.offset(-2, -2, -2), "getMax", center.offset(2, 2, 2)));
+        var event = new GridSpatialEvent(portLevel, port, 0);
+        SecurityWorldEvents.spatialTransition(proxy(IGrid.class, Map.of("getSpatialService", spatial)), event);
+        return event.isTransitionPrevented();
+    }
+
+    private static <T> T proxy(Class<T> type, Map<String, Object> answers) {
+        return type.cast(java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+                (self, method, arguments) -> switch (method.getName()) {
+                    case "equals" -> self == arguments[0];
+                    case "hashCode" -> System.identityHashCode(self);
+                    default -> {
+                        if (!answers.containsKey(method.getName())) throw new UnsupportedOperationException(method.toString());
+                        yield answers.get(method.getName());
+                    }
+                }));
     }
 
     /** Tiny TNT breaks blocks itself, without asking anyone. */

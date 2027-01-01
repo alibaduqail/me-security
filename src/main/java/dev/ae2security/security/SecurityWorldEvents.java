@@ -26,17 +26,19 @@ public final class SecurityWorldEvents {
         if (!level.isClientSide() && SecurityHardware.protectedBlock(level, event.getPos())) event.setCanceled(true);
     }
 
-    static void spatialTransition(IGrid portGrid, GridSpatialEvent event) {
+    public static void spatialTransition(IGrid portGrid, GridSpatialEvent event) {
         if (!event.isTransitionPrevented() && !transitionAllowed(portGrid, event)) event.preventTransition();
     }
 
     /**
-     * AE2 swaps the interior of the pylon bounding box in the port's own level. The box itself is that
-     * interior grown by one block, which also covers hardware the deployed contents would end up touching.
+     * AE2 swaps the interior of the pylon bounding box. The box itself is that interior grown by one block, which
+     * also covers hardware the deployed contents would end up touching. It lies where the pylons are, which a quantum
+     * link can put in another dimension than the port.
      */
     private static boolean transitionAllowed(IGrid portGrid, GridSpatialEvent event) {
         var spatial = portGrid.getSpatialService();
-        if (!(event.spatialIoLevel instanceof ServerLevel level) || !spatial.hasRegion()) return true;
+        if (!spatial.hasRegion()) return true;
+        ServerLevel level = spatial.getLevel();
         BlockPos min = spatial.getMin(), max = spatial.getMax();
         UUID mover = null;
         for (int chunkX = min.getX() >> 4; chunkX <= max.getX() >> 4; chunkX++) {
