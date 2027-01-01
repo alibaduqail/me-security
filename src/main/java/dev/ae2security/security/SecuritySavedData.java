@@ -403,9 +403,8 @@ public final class SecuritySavedData extends SavedData {
         return List.copyOf(entries);
     }
 
-    /** Unlike getList, a present key of the wrong shape is an error instead of an empty list. */
-    private static ListTag strictList(CompoundTag tag, String key, int elementType) {
-        if (!tag.contains(key)) return new ListTag();
+    /** Every version has written these lists, even when empty, so a missing one is as wrong as a malformed one. */
+    static ListTag strictList(CompoundTag tag, String key, int elementType) {
         if (!(tag.get(key) instanceof ListTag list) || !list.isEmpty() && list.getElementType() != elementType) {
             throw new IllegalArgumentException("'" + key + "' is not a list of the expected kind");
         }

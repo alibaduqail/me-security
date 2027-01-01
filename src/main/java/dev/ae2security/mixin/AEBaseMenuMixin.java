@@ -13,13 +13,13 @@ import org.spongepowered.asm.mixin.injection.callback.*;
 public abstract class AEBaseMenuMixin {
     /** Overrides of Minecraft's own menu methods, which have other names outside a development environment. */
     @Inject(method = {"broadcastChanges", "sendAllDataToRemote", "clicked"}, at = @At("HEAD"), cancellable = true,
-            remap = true)
+            remap = true, require = 3)
     private void ae2security$guard(CallbackInfo ci) {
         if (!SecurityAccess.menu((AEBaseMenu) (Object) this)) ci.cancel();
     }
 
     @Inject(method = {"receiveClientAction", "doAction", "swapSlotContents", "setFilter"}, at = @At("HEAD"),
-            cancellable = true)
+            cancellable = true, require = 4)
     private void ae2security$guardActions(CallbackInfo ci) {
         if (!SecurityAccess.menu((AEBaseMenu) (Object) this)) ci.cancel();
     }

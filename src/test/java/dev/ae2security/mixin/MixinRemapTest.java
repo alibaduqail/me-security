@@ -86,6 +86,25 @@ class MixinRemapTest {
         assertTrue(checked >= 3, "only " + checked + " calls were found");
     }
 
+    /** One match is enough for Mixin unless told otherwise, so a hook naming several methods could lose one unnoticed. */
+    @Test
+    void hooksInSeveralMethodsRequireEveryOne() throws Exception {
+        int checked = 0;
+        for (var mixin : mixins()) {
+            for (var method : read(mixin).methods) {
+                if (method.visibleAnnotations == null) continue;
+                for (var annotation : method.visibleAnnotations) {
+                    var values = values(annotation);
+                    if (!(values.get("method") instanceof List<?> names) || names.size() < 2) continue;
+                    assertTrue((int) values.getOrDefault("require", 0) >= names.size(),
+                            mixin + "." + method.name + " has to require all of " + names);
+                    checked++;
+                }
+            }
+        }
+        assertEquals(3, checked, "hooks that name several methods");
+    }
+
     /** Whether Minecraft declares exactly this method. One that Forge added keeps its name everywhere. */
     private static boolean minecraftDeclares(String owner, String name, String descriptor) throws ClassNotFoundException {
         var pending = new ArrayDeque<Class<?>>(List.of(Class.forName(owner, false, MixinRemapTest.class.getClassLoader())));

@@ -20,7 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = P2PTunnelPart.class, remap = false)
 public abstract class P2PTunnelPartMixin {
-    @Inject(method = {"onPartActivate", "onPartShiftActivate"}, at = @At("HEAD"), cancellable = true)
+    @Inject(method = {"onPartActivate", "onPartShiftActivate"}, at = @At("HEAD"), cancellable = true,
+            require = 2)
     private void ae2security$configure(Player player, InteractionHand hand, Vec3 pos,
             CallbackInfoReturnable<Boolean> callback) {
         if (!SecurityHardware.allowBuild((IPart) this, player)) callback.setReturnValue(true);
