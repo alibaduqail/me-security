@@ -36,7 +36,7 @@ public final class PolicyNbt {
         var owner = tag.read("owner", UUIDUtil.CODEC)
                 .orElseThrow(() -> new IllegalArgumentException("Security policy has no owner"));
         var entries = new HashMap<UUID, Integer>();
-        tag.getListOrEmpty("trusted").compoundStream().forEach(row -> {
+        SecuritySavedData.strictList(tag, "trusted", CompoundTag.class).forEach(row -> {
             var player = row.read("player", UUIDUtil.CODEC)
                     .orElseThrow(() -> new IllegalArgumentException("Trusted entry has no UUID"));
             int permissions = row.getIntOr("permissions", 0);

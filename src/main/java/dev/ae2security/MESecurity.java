@@ -86,9 +86,8 @@ public final class MESecurity {
             IntrusionAlerts.registerCard();
         });
     }
-    /** Before any level loads, so that unreadable policies stop the server instead of failing a chunk. */
     private void serverStarting(ServerAboutToStartEvent event) {
-        SecuritySavedData.get(event.getServer());
+        SecuritySavedData.start(event.getServer());
     }
     private void login(PlayerEvent.PlayerLoggedInEvent event) {
         var player = event.getEntity();

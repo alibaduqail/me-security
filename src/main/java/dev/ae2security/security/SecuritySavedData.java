@@ -59,6 +59,8 @@ public final class SecuritySavedData extends SavedData {
                     + " player who placed it with no trusted players. The server is stopping so that the file is"
                     + " not overwritten with empty data.", cause);
         }
+
+        CorruptDataError(String message, Throwable cause) { super(message, cause); }
     }
 
     /** Parsed dimension ids, by their saved string. Absent means malformed. Bounded by the ids in the saved data. */
@@ -148,16 +150,24 @@ public final class SecuritySavedData extends SavedData {
         return data;
     }
 
-    static SecuritySavedData get(SavedDataStorage storage, Path dataFolder, HolderLookup.Provider registries) {
+    /** Before any level loads, so that unreadable policies stop the server instead of failing a chunk. */
+    public static void start(MinecraftServer server) {
+        start(server.getDataStorage(), server.getWorldPath(LevelResource.DATA), server.registryAccess());
+    }
+
+    static SecuritySavedData start(SavedDataStorage storage, Path dataFolder, HolderLookup.Provider registries) {
         var loaded = storage.get(TYPE);
-        return loaded != null ? loaded : open(storage, dataFolder, registries);
+        if (loaded == null) return open(storage, dataFolder, registries);
+        // Left behind when the server stopped halfway through the import, or when the file could not be renamed.
+        var legacy = dataFolder.resolve(LEGACY_FILE);
+        if (Files.exists(legacy)) setAside(legacy);
+        return loaded;
     }
 
     /**
      * Brings a 1.21.1 world's owners, trusted players and permissions along. Newer Minecraft looks for saved data
      * in a folder per mod and does not move a mod's old file there. The new file is written before the old one is
-     * renamed, so there is a complete copy on disk at every moment. The old file must not keep its name: if the new
-     * one were ever deleted to start over, trust that was revoked since the upgrade would come back.
+     * renamed, so there is a complete copy on disk at every moment.
      */
     private static SecuritySavedData migrate(SavedDataStorage storage, Path legacy, Path file,
             HolderLookup.Provider registries) {
@@ -176,14 +186,31 @@ public final class SecuritySavedData extends SavedData {
             NbtUtils.addCurrentDataVersion(tag);
             Files.createDirectories(file.getParent());
             IOUtilities.writeNbtCompressed(tag, file);
-            Files.move(legacy, legacy.resolveSibling(MIGRATED_FILE));
+            setAside(legacy);
         } catch (IOException e) {
-            // The data is in memory and saved again with the world; an old file left behind is never read over a new one.
-            LOGGER.warn("Could not finish moving the ME Security policies from data/{} to data/{}", LEGACY_FILE, FILE, e);
+            // The old file stays the only copy until the data, which is in memory now, is saved with the world.
+            LOGGER.warn("Could not write the imported ME Security policies to data/{} yet", FILE, e);
         }
         LOGGER.info("Imported {} ME Security Terminal policies from data/{}, saved by an older Minecraft version. "
                 + "They are now kept in data/{}.", data.policies.size(), LEGACY_FILE, FILE);
         return data;
+    }
+
+    /**
+     * The old file must not keep its name once the new one is in use: if the new one were ever deleted to start
+     * over, trust that was revoked since the upgrade would come back. Earlier copies are never overwritten.
+     */
+    private static void setAside(Path legacy) {
+        var kept = legacy.resolveSibling(MIGRATED_FILE);
+        for (int i = 2; Files.exists(kept); i++) kept = legacy.resolveSibling(MIGRATED_FILE + "." + i);
+        try {
+            Files.move(legacy, kept);
+            LOGGER.info("Renamed data/{} to {}, because its policies are now kept in data/{}.", LEGACY_FILE,
+                    kept.getFileName(), FILE);
+        } catch (IOException e) {
+            LOGGER.warn("Could not rename data/{}. Move it out of the world folder: if data/{} is ever deleted, the "
+                    + "old file would be imported again, with everyone who was trusted back then.", LEGACY_FILE, FILE, e);
+        }
     }
 
     public SecurityPolicy policy(UUID terminal) { return policies.get(terminal); }
@@ -483,9 +510,8 @@ public final class SecuritySavedData extends SavedData {
         return tag.getIntArray(key).filter(ints -> ints.length == 4).map(UUIDUtil::uuidFromIntArray).orElse(null);
     }
 
-    /** Unlike getListOrEmpty, a present key of the wrong shape is an error instead of an empty list. */
-    private static <T extends Tag> List<T> strictList(CompoundTag tag, String key, Class<T> elementType) {
-        if (!tag.contains(key)) return List.of();
+    /** Every version has written these lists, even when empty, so a missing one is as wrong as a malformed one. */
+    static <T extends Tag> List<T> strictList(CompoundTag tag, String key, Class<T> elementType) {
         if (!(tag.get(key) instanceof ListTag list) || !list.stream().allMatch(elementType::isInstance)) {
             throw new IllegalArgumentException("'" + key + "' is not a list of the expected kind");
         }

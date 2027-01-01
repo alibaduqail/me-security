@@ -176,6 +176,17 @@ class SecuritySavedDataTest {
         wrongKind.putString("policies", "not a list");
         assertCorrupt(wrongKind);
 
+        for (var list : java.util.List.of("policies", "retired")) {
+            var missing = savedWorld();
+            missing.remove(list);
+            assertCorrupt(missing);
+        }
+        var noTrusted = savedWorld();
+        noTrusted.getListOrEmpty("policies").getCompoundOrEmpty(0).getCompoundOrEmpty("policy").remove("trusted");
+        assertCorrupt(noTrusted);
+        var empty = new SecuritySavedData().save(NbtOps.INSTANCE);
+        assertTrue(SecuritySavedData.load(empty, NbtOps.INSTANCE, FILE).players().isEmpty(), "empty lists are fine");
+
         // Exception is what Minecraft swallows; the failure has to be something else.
         assertFalse(Exception.class.isAssignableFrom(SecuritySavedData.CorruptDataError.class));
     }
@@ -212,8 +223,8 @@ class SecuritySavedDataTest {
         var terminal = UUID.randomUUID();
         var owner = UUID.randomUUID();
         try (var storage = storage(folder)) {
-            var data = SecuritySavedData.get(storage, folder, RegistryAccess.EMPTY);
-            assertSame(data, SecuritySavedData.get(storage, folder, RegistryAccess.EMPTY));
+            var data = SecuritySavedData.start(storage, folder, RegistryAccess.EMPTY);
+            assertSame(data, SecuritySavedData.start(storage, folder, RegistryAccess.EMPTY));
             data.create(terminal, owner);
             data.recordCraftedOutput(terminal, owner, new GenericStack(AEItemKey.of(Items.DIAMOND), 3));
         }
@@ -223,7 +234,7 @@ class SecuritySavedDataTest {
     }
 
     private static SecuritySavedData open(Path folder) {
-        return SecuritySavedData.get(storage(folder), folder, RegistryAccess.EMPTY);
+        return SecuritySavedData.start(storage(folder), folder, RegistryAccess.EMPTY);
     }
 
     static SavedDataStorage storage(Path folder) {

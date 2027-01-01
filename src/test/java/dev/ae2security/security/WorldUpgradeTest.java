@@ -3,11 +3,14 @@ package dev.ae2security.security;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 
+import appeng.api.features.IPlayerRegistry;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
 import net.minecraft.core.BlockPos;
@@ -18,6 +21,7 @@ import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.storage.SavedDataStorage;
 import net.neoforged.testframework.junit.EphemeralTestServerProvider;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -51,7 +55,7 @@ class WorldUpgradeTest {
     }
 
     private static SecuritySavedData open(Path folder) {
-        return SecuritySavedData.get(SecuritySavedDataTest.storage(folder), folder, RegistryAccess.EMPTY);
+        return SecuritySavedData.start(SecuritySavedDataTest.storage(folder), folder, RegistryAccess.EMPTY);
     }
 
     private static void assertEverythingIsThere(SecuritySavedData data) {
@@ -106,7 +110,7 @@ class WorldUpgradeTest {
         assertArrayEquals(original, Files.readAllBytes(folder.resolve(OLD + ".migrated")), "but it is kept");
 
         try (var storage = SecuritySavedDataTest.storage(folder)) {
-            var data = SecuritySavedData.get(storage, folder, RegistryAccess.EMPTY);
+            var data = SecuritySavedData.start(storage, folder, RegistryAccess.EMPTY);
             assertEverythingIsThere(data);
             data.update(TERMINAL, data.policy(TERMINAL).remove(OWNER, BUILDER));
         }
@@ -117,11 +121,50 @@ class WorldUpgradeTest {
 
     @Test void newerDataWinsOverAnOldFileLeftBehind(@TempDir Path folder) throws Exception {
         try (var storage = SecuritySavedDataTest.storage(folder)) {
-            SecuritySavedData.get(storage, folder, RegistryAccess.EMPTY).create(TERMINAL, STRANGER);
+            SecuritySavedData.start(storage, folder, RegistryAccess.EMPTY).create(TERMINAL, STRANGER);
         }
         oldWorld(folder);
         assertEquals(STRANGER, open(folder).policy(TERMINAL).owner());
-        assertTrue(Files.exists(folder.resolve(OLD)), "a file that is not read is not touched either");
+    }
+
+    /** The server stopped between writing the new file and renaming the old one, or the rename failed. */
+    @Test void anImportThatWasCutShortIsFinishedOnTheNextStart(@TempDir Path folder) throws Exception {
+        oldWorld(folder);
+        open(folder);
+        Files.move(folder.resolve(OLD + ".migrated"), folder.resolve(OLD));
+        assertTrustStaysRevoked(folder);
+    }
+
+    @Test void anEarlierCopyNeitherBlocksTheRenameNorIsLost(@TempDir Path folder) throws Exception {
+        Files.writeString(folder.resolve(OLD + ".migrated"), "an earlier copy");
+        oldWorld(folder);
+        byte[] original = Files.readAllBytes(folder.resolve(OLD));
+        assertEverythingIsThere(open(folder));
+        assertEquals("an earlier copy", Files.readString(folder.resolve(OLD + ".migrated")));
+        assertArrayEquals(original, Files.readAllBytes(folder.resolve(OLD + ".migrated.2")));
+        assertTrustStaysRevoked(folder);
+    }
+
+    /** Revokes trust, then starts over the way the error message suggests. */
+    private static void assertTrustStaysRevoked(Path folder) throws IOException {
+        try (var storage = SecuritySavedDataTest.storage(folder)) {
+            var data = SecuritySavedData.start(storage, folder, RegistryAccess.EMPTY);
+            assertEverythingIsThere(data);
+            data.update(TERMINAL, data.policy(TERMINAL).remove(OWNER, BUILDER));
+        }
+        assertFalse(Files.exists(folder.resolve(OLD)), "the old file must not wait to be imported again");
+        Files.delete(folder.resolve(NEW));
+        assertNull(open(folder).policy(TERMINAL), "deleting the file starts over; revoked trust does not come back");
+    }
+
+    @Test void anOldFileWithoutItsListsIsRefused(@TempDir Path folder) throws Exception {
+        for (var list : List.of("policies", "retired")) {
+            oldWorld(folder);
+            var root = NbtIo.readCompressed(folder.resolve(OLD), NbtAccounter.unlimitedHeap());
+            root.getCompoundOrEmpty("data").remove(list);
+            NbtIo.writeCompressed(root, folder.resolve(OLD));
+            assertRefused(folder);
+        }
     }
 
     @Test void anOldFileThatCannotBeReadStopsTheServerAndStaysAsItWas(@TempDir Path folder) throws Exception {
@@ -155,5 +198,61 @@ class WorldUpgradeTest {
         assertThrows(IllegalArgumentException.class, () -> BuilderIds.read(new int[] {1}, new long[2]));
         assertThrows(IllegalArgumentException.class, () -> BuilderIds.read(new int[] {0, 0}, new long[4]));
         assertThrows(IllegalArgumentException.class, () -> BuilderIds.read(new int[] {0}, new long[1]));
+        assertThrows(IllegalArgumentException.class, () -> BuilderIds.read(new int[] {0, 1}, new long[4]),
+                "one player with two numbers");
+    }
+
+    @Test void buildersThatCannotBeReadStopTheServer(@TempDir Path folder) throws Exception {
+        var file = folder.resolve("ae2_players.dat");
+        try (var storage = SecuritySavedDataTest.storage(folder)) {
+            var data = new CompoundTag();
+            data.putIntArray("playerIds", new int[] {1, 0});
+            data.putLongArray("profileIds", new long[] {0xB0B, 2, 0xA11CE, 1});
+            var root = new CompoundTag();
+            root.put("data", data);
+            NbtIo.writeCompressed(root, file);
+            assertEquals(Map.of(0, OWNER, 1, BUILDER), BuilderIds.load(storage, file));
+
+            byte[] whole = Files.readAllBytes(file);
+            Files.write(file, java.util.Arrays.copyOf(whole, whole.length / 2));
+            assertBuildersRefused(storage, file);
+            Files.writeString(file, "this is not NBT");
+            assertBuildersRefused(storage, file);
+            NbtIo.writeCompressed(new CompoundTag(), file);
+            assertBuildersRefused(storage, file);
+            data.remove("profileIds");
+            NbtIo.writeCompressed(root, file);
+            assertBuildersRefused(storage, file);
+        }
+    }
+
+    private static void assertBuildersRefused(SavedDataStorage storage, Path file) {
+        var error = assertThrows(SecuritySavedData.CorruptDataError.class, () -> BuilderIds.load(storage, file));
+        assertTrue(error.getMessage().contains("data/ae2_players.dat"), "the message names the file that has to be restored");
+    }
+
+    @Test void buildersGetTheirOldNumbersFromAE2OrNothingChanges() {
+        var saved = new TreeMap<>(Map.of(0, OWNER, 1, BUILDER, 2, VIEWER));
+        var registry = new Registry();
+        BuilderIds.assign(registry, saved);
+        assertEquals(List.of(OWNER, BUILDER, VIEWER), registry.players);
+
+        var used = new Registry();
+        used.getPlayerId(OWNER);
+        used.getPlayerId(STRANGER);
+        assertThrows(SecuritySavedData.CorruptDataError.class, () -> BuilderIds.assign(used, saved));
+        assertEquals(List.of(OWNER, STRANGER), used.players, "no number is given out when they cannot all be right");
+    }
+
+    /** Gives out numbers the way AE2 does. */
+    private static final class Registry implements IPlayerRegistry {
+        private final List<UUID> players = new ArrayList<>();
+
+        @Override public int getPlayerId(UUID player) {
+            if (!players.contains(player)) players.add(player);
+            return players.indexOf(player);
+        }
+
+        @Override public UUID getProfileId(int number) { return number < players.size() ? players.get(number) : null; }
     }
 }
