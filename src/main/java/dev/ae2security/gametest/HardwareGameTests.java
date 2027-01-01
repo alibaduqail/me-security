@@ -339,6 +339,42 @@ public final class HardwareGameTests {
         });
     }
 
+    /** A card that would turn a public tunnel into one reaching a protected network is refused, and says so. */
+    @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
+    public static void refusedTunnelMemoryCardDoesNotReportSuccess(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var center = helper.absolutePos(CENTER);
+        var owner = player(level, "TunnelCardOwner", center);
+        var shown = new ArrayList<net.minecraft.network.chat.Component>();
+        var guest = new net.neoforged.neoforge.common.util.FakePlayer(level, new GameProfile(UUID.randomUUID(), "TunnelCardGuest")) {
+            @Override public void displayClientMessage(net.minecraft.network.chat.Component message, boolean overlay) {
+                shown.add(message);
+            }
+        };
+        guest.setPos(Vec3.atCenterOf(center));
+        var terminal = terminal(level, center, owner);
+        PartHelper.setPart(level, center.east(), null, guest, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
+        var tunnel = PartHelper.setPart(level, center.east(), Direction.WEST, guest, AEParts.ITEM_P2P_TUNNEL.get());
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(tunnel.getGridNode().getGrid() != terminal.getGridNode().getGrid(), "the tunnel starts on a public grid");
+            var card = AEItems.MEMORY_CARD.stack();
+            card.set(appeng.api.ids.AEComponents.EXPORTED_P2P_TYPE, AEParts.ME_P2P_TUNNEL.get());
+            var loaded = appeng.core.localization.PlayerMessages.LoadedSettings.text();
+
+            tunnel.onUseItemOn(card, guest, InteractionHand.MAIN_HAND, Vec3.ZERO);
+            helper.assertTrue(PartHelper.getPart(level, center.east(), Direction.WEST) == tunnel, "the tunnel is not replaced");
+            helper.assertTrue(!shown.isEmpty() && !shown.contains(loaded), "the refusal stays visible, but the guest saw " + shown);
+
+            var data = SecuritySavedData.get(level.getServer());
+            data.update(terminal.terminalId(), data.policy(terminal.terminalId()).trust(owner.getUUID(),
+                    guest.getUUID(), Permission.BUILD.bit()));
+            tunnel.onUseItemOn(card, guest, InteractionHand.MAIN_HAND, Vec3.ZERO);
+            helper.assertTrue(PartHelper.getPart(level, center.east(), Direction.WEST).getPartItem() == AEParts.ME_P2P_TUNNEL.get()
+                    && shown.contains(loaded), "with Build the same card applies");
+            helper.succeed();
+        });
+    }
+
     @GameTest(templateNamespace = "minecraft", template = "bastion/mobs/empty", timeoutTicks = 100)
     public static void monitorConfigurationPreservesPermittedTransfers(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -410,6 +446,11 @@ public final class HardwareGameTests {
             helper.assertTrue(terminal.getHost().getFacadeContainer().getFacade(Direction.EAST) == null,
                     "a facade cannot reconfigure a protected cable without Build");
             helper.assertValueEqual(1, facade.getCount(), "denied facade placement conserves the item");
+            // AE2 uses only the clicked face, so a client may report a spot where the block has nothing at all.
+            guest.gameMode.useItemOn(guest, level, facade, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(center).add(.45, .45, .45), Direction.EAST, center, false));
+            helper.assertTrue(terminal.getHost().getFacadeContainer().getFacade(Direction.EAST) == null,
+                    "nor by clicking an empty corner of its block");
             var data = SecuritySavedData.get(level.getServer());
             data.update(terminal.terminalId(), data.policy(terminal.terminalId()).trust(owner.getUUID(),
                     guest.getUUID(), Permission.BUILD.bit()));
