@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.4.0-26.1.2 - Unreleased
+## 1.4.1-26.1.2 - Unreleased
 
-ME Security 1.4.0 for Minecraft 26.1.2, with everything the 1.21.1 version does. It is a beta because Applied Energistics 2 is still a beta on this Minecraft version.
+ME Security 1.4.1 for Minecraft 26.1.2, with everything the 1.21.1 version does. It is a beta because Applied Energistics 2 is still a beta on this Minecraft version.
 
 ### Upgrading a world from 1.21.1
 
@@ -18,12 +18,29 @@ ME Security 1.4.0 for Minecraft 26.1.2, with everything the 1.21.1 version does.
 
 ### Security
 
-- **A storage bus loses an ME Chest or Interface when its builder loses access.** A bus that was already attached kept reading and using an ME Chest's cell after its builder lost Build, or after the network got its first Security Terminal. This also affects 1.4.0 on 1.21.1.
 - In creative mode, picking a protected block together with its contents now needs Build. Minecraft 26.1 copies them on the server, so anyone in creative mode could have copied a full ME Drive.
 
 ### Compatibility
 
 - Minecraft 26.1.2, Java 25, NeoForge 26.1.2.126 or newer 26.1.2.x, AE2 26.1.16-beta and GuideME 26.1.17-beta or newer. AE2 Wireless Terminals 26.1.4-beta is optional.
+
+## 1.4.1 - 2027-01-01
+
+### Security
+
+- **A storage bus loses an ME Chest when its builder loses access.** A bus that was already attached to an ME Chest could go on reading, taking and inserting after its builder lost Build, or after the network got its first Security Terminal. It is now checked for as long as it is attached.
+- Placing a facade by clicking an empty spot in a cable's block now needs Build like any other. Only a modified game client could do that.
+- The network status screen no longer sends its list once after the player lost access to it.
+
+### Fixed
+
+- A memory card that may not change a P2P tunnel no longer reports that its settings were loaded.
+- A policy file that is missing one of its lists now stops the server, like any other damaged one, instead of loading as if nobody were trusted.
+
+### Compatibility
+
+- No save format or network protocol changes from 1.4.0, so 1.4.0 and 1.4.1 clients and servers can connect to each other. The fixes only need the server to update.
+- Minecraft 1.21.1, NeoForge 21.1.250 or newer 21.1.x, AE2 19.2.20 and GuideME 21.1.1 or newer. AE2 Wireless Terminals 19.5.1 through 19.6.x is optional.
 
 ## 1.4.0 - 2026-12-29
 

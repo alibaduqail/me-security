@@ -146,6 +146,8 @@ public final class SecurityAccess {
         var level = bus.getLevel();
         if (level == null || level.isClientSide()) return AccessDecision.ALLOW;
         var side = bus.getSide();
+        // Asked every tick while mounted, which must never be what loads the chunk next door.
+        if (side != null && !SecurityHardware.loaded(level, bus.getBlockEntity().getBlockPos().relative(side))) return AccessDecision.UNRESOLVED;
         var target = faced(bus);
         if (!SecurityHardware.gridHost(target)) return AccessDecision.ALLOW;
         var faced = target instanceof IPartHost parts ? parts.getPart(side.getOpposite()) : null;
