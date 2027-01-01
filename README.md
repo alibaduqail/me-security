@@ -29,7 +29,9 @@ Back the world up first; Minecraft cannot open it in 1.21.1 again. Owners, trust
 denied attempts are kept. The first start imports them from `data/ae2security_policies.dat` into
 `data/ae2security/policies.dat` and renames the old file to `ae2security_policies.dat.migrated`. It also restores who
 placed each AE2 device, which AE2 itself forgets in this upgrade. Open the world with ME Security installed the first
-time: AE2 would otherwise hand those records to whoever places a device first, and that cannot be undone.
+time: AE2 would otherwise hand those records to whoever places a device first, and that cannot be undone. Empty your
+spatial storage cells before upgrading: AE2 also forgets which stored region belongs to which cell, and ME Security
+does not restore that.
 
 ## Using the terminal
 

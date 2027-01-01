@@ -8,12 +8,18 @@ ME Security 1.4.0 for Minecraft 26.1.2, with everything the 1.21.1 version does.
 
 - **Back up the world first, and have ME Security installed the first time you open it.** Minecraft cannot open an upgraded world in 1.21.1 again.
 - Terminal owners, trusted players, permissions and the log of denied attempts are kept. Minecraft now looks for them in another file, so the first start imports the old one and renames it to `ae2security_policies.dat.migrated`.
-- AE2 forgets who placed its devices in this upgrade and would credit them to whoever builds first. ME Security restores that, because it decides who may secure a network and what a subnet may do.
+- AE2 forgets who placed its devices in this upgrade and would credit them to whoever builds first. ME Security restores that, because it decides who may secure a network and what a subnet may do. If AE2's old file is damaged, the server stops and says what to do.
+- **Empty your spatial storage cells first.** AE2 also forgets which stored region belongs to which cell, so a cell used after the upgrade can bring back someone else's region. ME Security does not restore that.
 
 ### Differences from 1.21.1
 
 - A Spatial IO Port whose pylons are in another dimension is checked there. AE2 moves that region now; on 1.21.1 it did not.
-- A Security Terminal removed with `/setblock` or `/fill` still releases its network, but its old policy stays in the save file unused. `/mesecurity retire` removes it.
+- A Security Terminal removed with `/setblock` or `/fill` releases its network only while every chunk the network reaches is loaded, and its old policy stays in the save file. `/mesecurity retire` releases the network at once and removes the policy.
+
+### Security
+
+- **A storage bus loses an ME Chest or Interface when its builder loses access.** A bus that was already attached kept reading and using an ME Chest's cell after its builder lost Build, or after the network got its first Security Terminal. This also affects 1.4.0 on 1.21.1.
+- In creative mode, picking a protected block together with its contents now needs Build. Minecraft 26.1 copies them on the server, so anyone in creative mode could have copied a full ME Drive.
 
 ### Compatibility
 
