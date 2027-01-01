@@ -6,19 +6,36 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.locks.LockSupport;
 
+import appeng.api.config.Settings;
+import appeng.api.parts.PartHelper;
+import appeng.api.util.AEColor;
+import appeng.core.definitions.AEParts;
+import appeng.core.sync.packets.ConfigButtonPacket;
+import appeng.menu.me.common.MEStorageMenu;
 import com.google.gson.JsonParser;
+import com.mojang.authlib.GameProfile;
 import dev.ae2security.MESecurity;
 import dev.ae2security.security.AE2wtlibSecurityPatched;
+import dev.ae2security.security.Permission;
+import dev.ae2security.security.SecuritySavedData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkHooks;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
@@ -79,6 +96,42 @@ public final class HookGameTests {
             }
         }
         helper.succeed();
+    }
+
+    /** A packet that arrives over the network is dropped once the menu it is meant for is no longer allowed. */
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
+    public static void receivedPacketsRecheckTheOpenMenu(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var position = helper.absolutePos(new BlockPos(2, 2, 2));
+        var owner = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "PacketOwner"));
+        var viewer = Checks.mockServerPlayer(helper);
+        PartHelper.setPart(level, position, null, owner, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
+        var terminal = PartHelper.setPart(level, position, Direction.NORTH, owner, MESecurity.TERMINAL_ITEM.get());
+        var storage = PartHelper.setPart(level, position, Direction.SOUTH, owner, AEParts.TERMINAL.asItem());
+        viewer.setPos(Vec3.atCenterOf(position));
+        helper.runAfterDelay(20, () -> {
+            var data = SecuritySavedData.get(level.getServer());
+            var id = terminal.terminalId();
+            data.update(id, data.policy(id).trust(owner.getUUID(), viewer.getUUID(), Permission.VIEW.bit()));
+            viewer.containerMenu = new MEStorageMenu(MEStorageMenu.TYPE, 31, viewer.getInventory(), storage);
+            var before = storage.getConfigManager().getSetting(Settings.SORT_DIRECTION);
+            var packet = (ServerboundCustomPayloadPacket) new ConfigButtonPacket(Settings.SORT_DIRECTION, false)
+                    .toPacket(NetworkDirection.PLAY_TO_SERVER);
+            helper.assertTrue(NetworkHooks.onCustomPayload(packet, viewer.connection.connection), "AE2 handles the packet");
+            var changed = storage.getConfigManager().getSetting(Settings.SORT_DIRECTION);
+            helper.assertTrue(changed != before, "a viewer's packet takes effect");
+
+            // Changed behind the open menu's back, so only the check on arrival can stop the next packet.
+            data.update(id, data.policy(id).remove(owner.getUUID(), viewer.getUUID()));
+            packet = (ServerboundCustomPayloadPacket) new ConfigButtonPacket(Settings.SORT_DIRECTION, false)
+                    .toPacket(NetworkDirection.PLAY_TO_SERVER);
+            NetworkHooks.onCustomPayload(packet, viewer.connection.connection);
+            helper.assertTrue(storage.getConfigManager().getSetting(Settings.SORT_DIRECTION) == changed,
+                    "a packet for a menu the player lost access to is dropped");
+            viewer.containerMenu = viewer.inventoryMenu;
+            level.getServer().getPlayerList().remove(viewer);
+            helper.succeed();
+        });
     }
 
     /** The classes named in a mixin's own annotation. */

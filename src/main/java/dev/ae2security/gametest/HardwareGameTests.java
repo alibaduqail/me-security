@@ -730,6 +730,44 @@ public final class HardwareGameTests {
         });
     }
 
+    /** A card that would turn a public tunnel into one reaching a protected network is refused, and says so. */
+    @GameTest(templateNamespace = MESecurity.ID, template = "gametest_empty", timeoutTicks = 100)
+    public static void refusedTunnelMemoryCardDoesNotReportSuccess(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var center = helper.absolutePos(CENTER);
+        var owner = player(level, "TunnelCardOwner", center);
+        var shown = new ArrayList<net.minecraft.network.chat.Component>();
+        var guest = new net.minecraftforge.common.util.FakePlayer(level, new GameProfile(UUID.randomUUID(), "TunnelCardGuest")) {
+            @Override public void displayClientMessage(net.minecraft.network.chat.Component message, boolean overlay) {
+                shown.add(message);
+            }
+        };
+        guest.setPos(Vec3.atCenterOf(center));
+        var terminal = terminal(level, center, owner);
+        PartHelper.setPart(level, center.east(), null, guest, AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
+        var tunnel = PartHelper.setPart(level, center.east(), Direction.WEST, guest, AEParts.ITEM_P2P_TUNNEL.asItem());
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(tunnel.getGridNode().getGrid() != terminal.getGridNode().getGrid(), "the tunnel starts on a public grid");
+            var settings = new net.minecraft.nbt.CompoundTag();
+            settings.putString("p2pType", "ae2:me_p2p_tunnel");
+            var card = AEItems.MEMORY_CARD.stack();
+            AEItems.MEMORY_CARD.asItem().setMemoryCardContents(card, "", settings);
+            var loaded = appeng.core.localization.PlayerMessages.LoadedSettings.text();
+
+            Checks.use(tunnel, guest, card);
+            helper.assertTrue(PartHelper.getPart(level, center.east(), Direction.WEST) == tunnel, "the tunnel is not replaced");
+            helper.assertTrue(!shown.isEmpty() && !shown.contains(loaded), "the refusal stays visible, but the guest saw " + shown);
+
+            var data = SecuritySavedData.get(level.getServer());
+            data.update(terminal.terminalId(), data.policy(terminal.terminalId()).trust(owner.getUUID(),
+                    guest.getUUID(), Permission.BUILD.bit()));
+            Checks.use(tunnel, guest, card);
+            helper.assertTrue(PartHelper.getPart(level, center.east(), Direction.WEST).getPartItem() == AEParts.ME_P2P_TUNNEL.asItem()
+                    && shown.contains(loaded), "with Build the same card applies");
+            helper.succeed();
+        });
+    }
+
     private static IItemHandler exposed(BlockEntity host, Direction side) {
         return host.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
     }
