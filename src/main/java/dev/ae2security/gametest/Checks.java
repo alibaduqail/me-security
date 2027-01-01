@@ -14,6 +14,8 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -25,6 +27,19 @@ import net.minecraftforge.network.NetworkDirection;
 final class Checks {
     private Checks() {}
 
+    /**
+     * Not an anonymous class: GitHub compiles against Mojang's own jar, which names all three constructor
+     * parameters "o", and an anonymous class copies those names.
+     */
+    private static final class MockPlayer extends ServerPlayer {
+        MockPlayer(MinecraftServer server, ServerLevel level, GameProfile profile) {
+            super(server, level, profile);
+        }
+
+        @Override public boolean isSpectator() { return false; }
+        @Override public boolean isCreative() { return true; }
+    }
+
     static <T> void assertValueEqual(T expected, T actual, String name) {
         if (!Objects.equals(actual, expected)) {
             throw new GameTestAssertException("Expected " + name + " to be " + expected + ", but was " + actual);
@@ -34,10 +49,7 @@ final class Checks {
     /** A creative player who is logged in to the server. Forge needs the connection to have a channel. */
     static ServerPlayer mockServerPlayer(GameTestHelper helper) {
         var level = helper.getLevel();
-        var player = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "test-mock-player")) {
-            @Override public boolean isSpectator() { return false; }
-            @Override public boolean isCreative() { return true; }
-        };
+        var player = new MockPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "test-mock-player"));
         var connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player);
