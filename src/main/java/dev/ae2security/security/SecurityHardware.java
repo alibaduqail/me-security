@@ -210,8 +210,12 @@ public final class SecurityHardware {
                 var networks = new Networks();
                 collect(selected.part, cableBus, networks);
                 allowed = allowBuild(networks, player);
-            } else {
+            } else if (selected.facade != null) {
                 allowed = SecurityBreak.allowWrench(cableBus, player, event.getHitVec());
+            } else {
+                // The client reports where it clicked. AE2 puts a facade on the clicked face even when nothing is
+                // there, so an empty spot needs Build on everything in the block.
+                allowed = allowBuild(cableBus, player);
             }
         } else {
             allowed = allowBuild(host, player);

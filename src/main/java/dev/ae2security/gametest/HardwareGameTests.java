@@ -413,6 +413,11 @@ public final class HardwareGameTests {
             helper.assertTrue(terminal.getHost().getFacadeContainer().getFacade(Direction.EAST) == null,
                     "a facade cannot reconfigure a protected cable without Build");
             Checks.assertValueEqual(1, facade.getCount(), "denied facade placement conserves the item");
+            // AE2 uses only the clicked face, so a client may report a spot where the block has nothing at all.
+            guest.gameMode.useItemOn(guest, level, facade, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(center).add(.45, .45, .45), Direction.EAST, center, false));
+            helper.assertTrue(terminal.getHost().getFacadeContainer().getFacade(Direction.EAST) == null,
+                    "nor by clicking an empty corner of its block");
             var data = SecuritySavedData.get(level.getServer());
             data.update(terminal.terminalId(), data.policy(terminal.terminalId()).trust(owner.getUUID(),
                     guest.getUUID(), Permission.BUILD.bit()));
